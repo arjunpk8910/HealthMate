@@ -1,0 +1,462 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+
+{% block title %}My Profile — HealthMate{% endblock %}
+
+{% block extra_css %}
+<style>
+  .profile-hero {
+    background: linear-gradient(135deg, #1d78ff 0%, #0a52e1 100%);
+    border-radius: 20px;
+    padding: 32px 36px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    color: #fff;
+    margin-bottom: 28px;
+    box-shadow: 0 8px 28px rgba(13,90,230,0.22);
+  }
+  .profile-avatar-circle {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; font-weight: 800; color: #fff;
+    flex-shrink: 0;
+    border: 3px solid rgba(255,255,255,0.4);
+    letter-spacing: 1px;
+  }
+  .profile-hero-info h2 { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
+  .profile-hero-info p  { font-size: 0.9rem; opacity: 0.85; margin: 0; }
+  .profile-hero-badges  { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .profile-hero-badges span {
+    background: rgba(255,255,255,0.18);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 0.8rem; font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.28);
+  }
+
+  .profile-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+  .profile-tab-btn {
+    padding: 9px 20px;
+    border: 1.5px solid #d5dfec;
+    border-radius: 10px;
+    background: #fff;
+    font-size: 0.88rem; font-weight: 600; color: #475569;
+    cursor: pointer; transition: all 0.18s ease;
+  }
+  .profile-tab-btn.active,
+  .profile-tab-btn:hover { background: #1d78ff; color: #fff; border-color: #1d78ff; }
+
+  .profile-section { display: none; }
+  .profile-section.active { display: block; }
+
+  .profile-card {
+    background: #fff;
+    border: 1px solid #e8eef6;
+    border-radius: 16px;
+    padding: 28px 30px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px rgba(15,42,102,0.06);
+  }
+  .profile-card h3 {
+    font-size: 1rem; font-weight: 700; color: #0b1e44;
+    margin-bottom: 20px; padding-bottom: 10px;
+    border-bottom: 2px solid #eaf2ff;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-grid.single { grid-template-columns: 1fr; }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .form-field { display: flex; flex-direction: column; gap: 5px; }
+  .form-field.full { grid-column: 1 / -1; }
+  .form-field label {
+    font-size: 0.82rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    padding: 11px 14px;
+    border: 1.5px solid #d5dfec;
+    border-radius: 10px;
+    font-size: 0.93rem; font-family: inherit; color: #0f172a;
+    background: #f8fbff;
+    outline: none; transition: border-color 0.18s, box-shadow 0.18s;
+    resize: vertical;
+  }
+  .form-field input:focus,
+  .form-field select:focus,
+  .form-field textarea:focus {
+    border-color: #1d78ff; background: #fff;
+    box-shadow: 0 0 0 3px rgba(29,120,255,0.12);
+  }
+  .form-field textarea { min-height: 80px; }
+
+  .save-btn {
+    padding: 11px 28px;
+    background: linear-gradient(180deg,#1d78ff,#0a52e1);
+    color: #fff; border: none; border-radius: 10px;
+    font-size: 0.95rem; font-weight: 700; font-family: inherit;
+    cursor: pointer; margin-top: 6px;
+    box-shadow: 0 6px 18px rgba(13,90,230,0.28);
+    transition: background 0.18s, transform 0.1s;
+  }
+  .save-btn:hover { background: linear-gradient(180deg,#1565f5,#0744c8); }
+  .save-btn:active { transform: translateY(1px); }
+
+  .data-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem;
+  }
+  .data-row:last-child { border-bottom: none; }
+  .data-row-label { color: #64748b; font-weight: 500; }
+  .data-row-val   { color: #0b1e44; font-weight: 600; }
+
+  .alert-msg {
+    padding: 10px 16px; border-radius: 10px; font-size: 0.87rem; font-weight: 500;
+    margin-bottom: 16px;
+  }
+  .alert-msg.success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+  .alert-msg.error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+  .appt-mini-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #f1f5f9;
+    font-size: 0.88rem;
+  }
+  .appt-mini-row:last-child { border-bottom: none; }
+  .appt-status-badge {
+    padding: 2px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600;
+  }
+  .badge-scheduled { background:#dbeafe; color:#1e40af; }
+  .badge-completed { background:#dcfce7; color:#15803d; }
+  .badge-cancelled { background:#fef2f2; color:#b91c1c; }
+
+  .security-info {
+    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px;
+    padding: 14px 18px; margin-bottom: 20px; font-size: 0.87rem; color: #15803d;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-content" style="max-width: 860px; margin: 0 auto;">
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert-msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {# ── Profile Hero Card ── #}
+  <div class="profile-hero">
+    <div class="profile-avatar-circle">{{ profile.initials }}</div>
+    <div class="profile-hero-info">
+      <h2>{{ profile.display_name }}</h2>
+      <p>{{ user.email }}</p>
+      <div class="profile-hero-badges">
+        {% if profile.blood_group %}<span>🩸 {{ profile.blood_group }}</span>{% endif %}
+        {% if profile.gender %}<span>{{ profile.gender }}</span>{% endif %}
+        {% if profile.age %}<span>Age {{ profile.age }}</span>{% endif %}
+        {% if profile.bmi %}<span>BMI {{ profile.bmi }} ({{ profile.bmi_label }})</span>{% endif %}
+        {% if profile.phone %}<span>📞 {{ profile.phone }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Tabs ── #}
+  <div class="profile-tabs">
+    <button class="profile-tab-btn active" onclick="switchTab('personal', this)">👤 Personal Info</button>
+    <button class="profile-tab-btn" onclick="switchTab('medical', this)">🏥 Medical Info</button>
+    <button class="profile-tab-btn" onclick="switchTab('emergency', this)">🚨 Emergency Contact</button>
+    <button class="profile-tab-btn" onclick="switchTab('appointments', this)">📅 My Appointments</button>
+    <button class="profile-tab-btn" onclick="switchTab('security', this)">🔒 Security</button>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════════════
+     TAB 1: Personal Information
+  ══════════════════════════════════════════════════════════════════════════ #}
+  <div id="tab-personal" class="profile-section active">
+    <div class="profile-card">
+      <h3>👤 Personal Information</h3>
+      <form method="post" action="{% url 'profile' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="personal">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Full Name</label>
+            <input type="text" name="full_name" value="{{ profile.full_name }}" placeholder="Your full name" required>
+          </div>
+          <div class="form-field">
+            <label>Phone Number</label>
+            <input type="tel" name="phone" value="{{ profile.phone }}" placeholder="+91 98765 43210">
+          </div>
+          <div class="form-field">
+            <label>Date of Birth</label>
+            <input type="date" name="date_of_birth"
+              value="{% if profile.date_of_birth %}{{ profile.date_of_birth|date:'Y-m-d' }}{% endif %}"
+              max="{{ today|date:'Y-m-d' }}">
+          </div>
+          <div class="form-field">
+            <label>Gender</label>
+            <select name="gender">
+              {% for val, label in gender_choices %}
+                <option value="{{ val }}" {% if profile.gender == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field full">
+            <label>Address</label>
+            <textarea name="address" placeholder="Your home address">{{ profile.address }}</textarea>
+          </div>
+        </div>
+        <br>
+        <div class="data-row">
+          <span class="data-row-label">Email (login)</span>
+          <span class="data-row-val">{{ user.email }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-row-label">Account created</span>
+          <span class="data-row-val">{{ profile.created_at|date:"d M Y" }}</span>
+        </div>
+        <br>
+        <button type="submit" class="save-btn">💾 Save Personal Info</button>
+      </form>
+    </div>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════════════
+     TAB 2: Medical Information
+  ══════════════════════════════════════════════════════════════════════════ #}
+  <div id="tab-medical" class="profile-section">
+    <div class="profile-card">
+      <h3>🏥 Medical Information</h3>
+      <form method="post" action="{% url 'profile' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="medical">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Blood Group</label>
+            <select name="blood_group">
+              {% for val, label in blood_group_choices %}
+                <option value="{{ val }}" {% if profile.blood_group == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Height (cm)</label>
+            <input type="number" name="height_cm" value="{{ profile.height_cm|default:'' }}" placeholder="e.g. 170" min="50" max="250">
+          </div>
+          <div class="form-field">
+            <label>Weight (kg)</label>
+            <input type="number" name="weight_kg" value="{{ profile.weight_kg|default:'' }}" placeholder="e.g. 68.5" min="20" max="300" step="0.1">
+          </div>
+          {% if profile.bmi %}
+          <div class="form-field">
+            <label>BMI (auto-calculated)</label>
+            <input type="text" value="{{ profile.bmi }} — {{ profile.bmi_label }}" readonly style="background:#f1f5f9; color:#64748b;">
+          </div>
+          {% endif %}
+          <div class="form-field full">
+            <label>Known Allergies</label>
+            <textarea name="allergies" placeholder="e.g. Penicillin, Peanuts, Dust — or leave blank">{{ profile.allergies }}</textarea>
+          </div>
+          <div class="form-field full">
+            <label>Medical Conditions / Diagnosis</label>
+            <textarea name="medical_conditions" placeholder="e.g. Type 2 Diabetes, Hypertension, Asthma">{{ profile.medical_conditions }}</textarea>
+          </div>
+          <div class="form-field full">
+            <label>Current Long-term Medications</label>
+            <textarea name="current_medications" placeholder="e.g. Metformin 500mg daily, Amlodipine 5mg">{{ profile.current_medications }}</textarea>
+          </div>
+        </div>
+        <br>
+        <button type="submit" class="save-btn">💾 Save Medical Info</button>
+      </form>
+    </div>
+
+    {# Vitals Summary (read-only here, editable from dashboard) #}
+    <div class="profile-card">
+      <h3>📊 Today's Vitals (from Dashboard)</h3>
+      <div class="data-row">
+        <span class="data-row-label">Heart Rate</span>
+        <span class="data-row-val">{{ profile.heart_rate }} bpm • {{ profile.heart_rate_status }}</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Steps Today</span>
+        <span class="data-row-val">{{ profile.steps_formatted }} / {{ profile.step_goal_formatted }} ({{ profile.steps_percent }})</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Sleep Last Night</span>
+        <span class="data-row-val">{{ profile.sleep_duration }} • {{ profile.sleep_quality_label }}</span>
+      </div>
+      <p style="font-size:0.8rem;color:#94a3b8;margin-top:12px;">
+        ✏️ Update vitals from the <a href="{% url 'dashboard' %}" style="color:#1d78ff;font-weight:600;">Dashboard</a>
+      </p>
+    </div>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════════════
+     TAB 3: Emergency Contact
+  ══════════════════════════════════════════════════════════════════════════ #}
+  <div id="tab-emergency" class="profile-section">
+    <div class="profile-card">
+      <h3>🚨 Emergency Contact</h3>
+      <p style="font-size:0.87rem;color:#64748b;margin-bottom:20px;">
+        This person will be contacted in case of a medical emergency.
+        Only you can see this information.
+      </p>
+      <form method="post" action="{% url 'profile' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="emergency">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Contact Full Name</label>
+            <input type="text" name="emergency_contact_name" value="{{ profile.emergency_contact_name }}" placeholder="e.g. Ravi Kumar">
+          </div>
+          <div class="form-field">
+            <label>Contact Phone Number</label>
+            <input type="tel" name="emergency_contact_phone" value="{{ profile.emergency_contact_phone }}" placeholder="+91 98765 43210">
+          </div>
+          <div class="form-field">
+            <label>Relationship</label>
+            <input type="text" name="emergency_contact_relation" value="{{ profile.emergency_contact_relation }}" placeholder="e.g. Father, Spouse, Friend">
+          </div>
+        </div>
+        <br>
+        <button type="submit" class="save-btn">💾 Save Emergency Contact</button>
+      </form>
+    </div>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════════════
+     TAB 4: My Appointments
+  ══════════════════════════════════════════════════════════════════════════ #}
+  <div id="tab-appointments" class="profile-section">
+    <div class="profile-card">
+      <h3>📅 My Recent Appointments</h3>
+      {% if recent_appointments %}
+        {% for appt in recent_appointments %}
+          <div class="appt-mini-row">
+            <div>
+              <strong style="font-size:0.92rem;">{{ appt.doctor.name }}</strong>
+              <span style="font-size:0.8rem;color:#64748b;margin-left:8px;">{{ appt.doctor.specialty }}</span><br>
+              <span style="font-size:0.82rem;color:#475569;">{{ appt.date_display }} • {{ appt.time_display }} • {{ appt.visit_type }}</span>
+            </div>
+            <span class="appt-status-badge badge-{{ appt.status|lower }}">{{ appt.status }}</span>
+          </div>
+        {% endfor %}
+        <p style="margin-top:14px;">
+          <a href="{% url 'dr_booking' %}" style="color:#1d78ff;font-weight:600;font-size:0.88rem;">
+            → View all & book new appointment
+          </a>
+        </p>
+      {% else %}
+        <p style="color:#64748b;font-size:0.9rem;">No appointments yet.
+          <a href="{% url 'dr_booking' %}" style="color:#1d78ff;font-weight:600;">Book your first doctor visit →</a>
+        </p>
+      {% endif %}
+    </div>
+
+    {% if recent_reports %}
+    <div class="profile-card">
+      <h3>🗂️ Recent Health Reports</h3>
+      {% for rep in recent_reports %}
+        <div class="data-row">
+          <span class="data-row-label">{{ rep.name }}</span>
+          <span class="data-row-val" style="font-size:0.82rem;">{{ rep.date_display }} • {{ rep.status }}</span>
+        </div>
+      {% endfor %}
+      <p style="margin-top:14px;">
+        <a href="{% url 'reports' %}" style="color:#1d78ff;font-weight:600;font-size:0.88rem;">
+          → View all reports
+        </a>
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════════════
+     TAB 5: Security (Change Password)
+  ══════════════════════════════════════════════════════════════════════════ #}
+  <div id="tab-security" class="profile-section">
+    <div class="profile-card">
+      <h3>🔒 Change Password</h3>
+      <div class="security-info">
+        🔐 Your password is stored securely using strong encryption (PBKDF2-SHA256).
+        It is <strong>never</strong> stored as plain text. Only you can change it.
+      </div>
+      <form method="post" action="{% url 'profile' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="change_password">
+        <div class="form-grid single">
+          <div class="form-field">
+            <label>Current Password</label>
+            <input type="password" name="current_password" placeholder="Enter current password" required autocomplete="current-password">
+          </div>
+          <div class="form-field">
+            <label>New Password</label>
+            <input type="password" name="new_password" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password">
+          </div>
+          <div class="form-field">
+            <label>Confirm New Password</label>
+            <input type="password" name="confirm_password" placeholder="Repeat new password" required minlength="6" autocomplete="new-password">
+          </div>
+        </div>
+        <br>
+        <button type="submit" class="save-btn">🔑 Change Password</button>
+      </form>
+    </div>
+
+    <div class="profile-card">
+      <h3>🛡️ Account Security Summary</h3>
+      <div class="data-row">
+        <span class="data-row-label">Account Email</span>
+        <span class="data-row-val">{{ user.email }}</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Username</span>
+        <span class="data-row-val">{{ user.username }}</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Account Active</span>
+        <span class="data-row-val" style="color:#15803d;">✅ Yes</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Last Login</span>
+        <span class="data-row-val">{{ user.last_login|date:"d M Y, h:i A"|default:"—" }}</span>
+      </div>
+      <div class="data-row">
+        <span class="data-row-label">Data Privacy</span>
+        <span class="data-row-val" style="color:#15803d;">🔒 Isolated — only you can see your data</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function switchTab(name, btn) {
+    // Hide all sections
+    document.querySelectorAll('.profile-section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.profile-tab-btn').forEach(b => b.classList.remove('active'));
+    // Show selected
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    // Persist tab across page reload via hash
+    location.hash = name;
+  }
+
+  // On load, activate tab from URL hash
+  (function() {
+    const hash = location.hash.replace('#', '');
+    if (hash) {
+      const btn = document.querySelector('.profile-tab-btn[onclick*="' + hash + '"]');
+      if (btn) switchTab(hash, btn);
+    }
+  })();
+</script>
+{% endblock %}

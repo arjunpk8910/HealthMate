@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}HealthMate{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}">
+</head>
+<body>
+  <!-- Soft sky-blue wave background matching the reference image -->
+  <div class="auth-bg-waves" aria-hidden="true">
+    <svg class="auth-wave-svg" viewBox="0 0 1440 260" preserveAspectRatio="none">
+      <path d="M0,160 C280,240 560,60 840,150 C1060,220 1280,90 1440,130 L1440,260 L0,260 Z" fill="rgba(255,255,255,0.22)"/>
+      <path d="M0,200 C360,120 700,260 1060,170 C1240,120 1360,180 1440,195 L1440,260 L0,260 Z" fill="rgba(255,255,255,0.14)"/>
+    </svg>
+  </div>
+
+  <main class="auth-card">
+    {% block card_content %}{% endblock %}
+  </main>
+
+  <script>
+    // Password visibility toggle
+    document.querySelectorAll("[data-toggle-pwd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.getAttribute("data-toggle-pwd"));
+        if (!input) return;
+        const isPwd = input.type === "password";
+        input.type = isPwd ? "text" : "password";
+        btn.setAttribute("aria-label", isPwd ? "Hide password" : "Show password");
+      });
+    });
+  </script>
+</body>
+</html>

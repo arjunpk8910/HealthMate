@@ -1,0 +1,452 @@
+.bot-shell {
+  background: #ffffff;
+  border: 1px solid #e2eaf6;
+  border-radius: 20px;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 118px);
+  overflow: hidden;
+}
+
+.bot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid #eef2f8;
+  background: #ffffff;
+}
+
+.bot-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bot-avatar-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #eef4ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bot-title-group h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0b224f;
+  line-height: 1.2;
+}
+
+.bot-title-group p {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.bot-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.online-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #16a34a;
+}
+
+.online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.reset-chat-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.reset-chat-btn:hover {
+  background: #e2e8f0;
+}
+
+/* Chat Stream */
+.bot-messages {
+  flex: 1;
+  padding: 22px 24px;
+  background: #fafcff;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  max-height: calc(100vh - 270px);
+}
+
+.msg-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.user-row {
+  justify-content: flex-end;
+}
+
+.msg-bot-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #eef4ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.msg-col {
+  display: flex;
+  flex-direction: column;
+  max-width: 620px;
+}
+
+.user-col {
+  align-items: flex-end;
+}
+
+.bot-bubble {
+  background: #ffffff;
+  border: 1px solid #e6edf7;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 0.94rem;
+  color: #0f172a;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.user-bubble {
+  background: #e2e9fc;
+  color: #0f172a;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 0.94rem;
+}
+
+.msg-time {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 5px;
+}
+
+.msg-time.right {
+  text-align: right;
+}
+
+/* Quick Options Card */
+.quick-options-card {
+  margin-top: 8px;
+  background: #ffffff;
+  border: 1px solid #dce5f2;
+  border-radius: 14px;
+  overflow: hidden;
+  max-width: 310px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-option-btn {
+  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid #eef2f8;
+  padding: 11px 16px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #1565f5;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.quick-option-btn:last-child {
+  border-bottom: none;
+}
+
+.quick-option-btn:hover {
+  background: #f0f6ff;
+}
+
+/* User Uploaded Prescription Card */
+.user-upload-card {
+  background: #e2e9fc;
+  border: 1px solid #cbd7f9;
+  border-radius: 16px;
+  padding: 14px;
+  max-width: 340px;
+  box-shadow: 0 4px 14px rgba(21, 101, 245, 0.08);
+}
+
+.rx-file-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.rx-thumb {
+  width: 56px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.rx-file-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.rx-file-size {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.user-upload-text {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+/* Extracted Prescription Schedule Card */
+.extracted-card {
+  background: #ffffff;
+  border: 1px solid #dce5f2;
+  border-radius: 16px;
+  padding: 16px 18px;
+  max-width: 460px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.extracted-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cal31-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.cal31-top {
+  width: 100%;
+  height: 8px;
+  background: #1565f5;
+}
+
+.cal31-badge span {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #1565f5;
+  line-height: 1.4;
+}
+
+.extracted-head h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.extracted-head p {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.rx-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rx-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.rx-list strong {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.rx-list span {
+  font-size: 0.8rem;
+  color: #475569;
+  padding-left: 14px;
+}
+
+.rx-sync-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.79rem;
+  color: #334155;
+  margin-bottom: 12px;
+}
+
+.rx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-sync-cal {
+  background: #1565f5;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 9px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-sync-cal:hover {
+  background: #0f52cc;
+}
+
+.btn-edit-rx {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-edit-rx:hover {
+  background: #f8fafc;
+}
+
+/* Composer */
+.bot-composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid #eef2f8;
+  background: #ffffff;
+}
+
+.composer-menu-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #dce5f2;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.composer-input-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #dce5f2;
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+
+.composer-input-pill input[type="text"] {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 0.92rem;
+  color: #0f172a;
+  min-width: 0;
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.icon-btn:hover {
+  background: #f1f5f9;
+}
+
+.file-chip {
+  background: #eff6ff;
+  color: #1565f5;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.send-circle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: #1565f5;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(21, 101, 245, 0.3);
+}
+
+.send-circle-btn:hover {
+  background: #0f52cc;
+}

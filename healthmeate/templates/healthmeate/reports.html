@@ -1,0 +1,121 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+
+{% block title %}Reports — HealthMate{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dash-header-row">
+  <div>
+    <h1 class="welcome-title">Health Records &amp; Lab Reports</h1>
+    <p class="welcome-sub">Review diagnostic summaries and download verified PDF reports.</p>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button type="button" class="btn-primary-sm" data-modal-open="addReportModal">+ Add Report</button>
+    <a href="{% url 'dashboard' %}" class="btn-outline-sm">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="dash-card">
+  <div class="card-head">
+    <div class="card-head-left">
+      <span class="card-icon-svg">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1565f5" stroke-width="2" stroke-linecap="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        </svg>
+      </span>
+      <h3>Available Medical Reports</h3>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="reports-table">
+      <tbody>
+        {% for report in reports %}
+          <tr>
+            <td class="report-name">
+              <div>{{ report.name }}</div>
+              <div style="font-size: 0.8rem; font-weight: 400; color: #64748b;">{{ report.summary }}</div>
+            </td>
+            <td class="report-date">{{ report.date_display }}</td>
+            <td class="report-provider">{{ report.provider }}</td>
+            <td>
+              <span class="status-pill {% if report.status == 'Normal' %}status-normal{% else %}status-slightly-high{% endif %}">
+                {{ report.status }}
+              </span>
+            </td>
+            <td class="report-link-col">
+              <a href="{% url 'report_pdf' report.slug %}" target="_blank" class="btn-primary-sm">View PDF</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted-note">No lab reports added yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Report Modal -->
+<div class="modal-backdrop" id="addReportModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Add Lab Report</h3>
+      <button type="button" class="modal-close" data-modal-close>&times;</button>
+    </div>
+    <form method="post" action="{% url 'add_report' %}" class="dash-modal-form">
+      {% csrf_token %}
+      <label for="repName">Report Name</label>
+      <input type="text" id="repName" name="name" placeholder="e.g., Thyroid Function Test (TSH)" required>
+
+      <label for="repDate">Report Date</label>
+      <input type="date" id="repDate" name="report_date" value="{% now 'Y-m-d' %}" required>
+
+      <label for="repProvider">Lab / Doctor</label>
+      <input type="text" id="repProvider" name="provider" placeholder="e.g., Apollo Diagnostics" required>
+
+      <label for="repStatus">Status</label>
+      <select id="repStatus" name="status" style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.92rem;">
+        <option value="Normal">Normal</option>
+        <option value="Slightly High">Slightly High</option>
+        <option value="Attention">Attention</option>
+      </select>
+
+      <label for="repSummary">Clinical Summary</label>
+      <textarea id="repSummary" name="summary" rows="3" placeholder="Brief summary of results..." style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.92rem;"></textarea>
+
+      <div class="modal-footer-actions" style="margin-top: 8px;">
+        <button type="button" class="btn-outline-sm" data-modal-close>Cancel</button>
+        <button type="submit" class="btn-primary-sm">Save Report</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-modal-open]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.getAttribute("data-modal-open"));
+      if (target) target.classList.add("open");
+    });
+  });
+  document.querySelectorAll("[data-modal-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const modal = btn.closest(".modal-backdrop");
+      if (modal) modal.classList.remove("open");
+    });
+  });
+  document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) backdrop.classList.remove("open");
+    });
+  });
+});
+</script>
+{% endblock %}

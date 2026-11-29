@@ -1,0 +1,381 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+
+{% block title %}Dr Booking — HealthMate{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/booking-style.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="booking-hero">
+  <div class="hero-copy">
+    <h1>Book Your Doctor</h1>
+    <p>Get expert medical care, anytime, anywhere.</p>
+  </div>
+  <div class="hero-art">
+    <img src="{% static 'images/dr_hero.svg' %}" alt="Book Your Doctor Illustration">
+  </div>
+</section>
+
+<!-- Search & Filter Bar -->
+<form method="get" action="{% url 'dr_booking' %}" class="booking-filter-bar">
+  <div class="filter-search-input">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input
+      type="text"
+      name="q"
+      value="{{ search_query }}"
+      placeholder="Search doctor by name, speciality..."
+    >
+  </div>
+
+  <select name="specialty" class="filter-select" aria-label="Filter by speciality">
+    <option value="">All Specialities</option>
+    {% for spec in specialties %}
+      <option value="{{ spec.name }}" {% if selected_specialty == spec.name %}selected{% endif %}>{{ spec.name }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="location" class="filter-select" aria-label="Filter by location">
+    <option value="">Any Location</option>
+    {% for loc in locations %}
+      <option value="{{ loc }}" {% if selected_location == loc %}selected{% endif %}>{{ loc }}</option>
+    {% endfor %}
+  </select>
+
+  <button type="submit" class="filter-submit-btn">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <span>Search</span>
+  </button>
+</form>
+
+<!-- Specialty Pills -->
+<div class="specialty-pills">
+  <a href="{% url 'dr_booking' %}?all=1" class="spec-pill {% if show_all and not selected_specialty %}active{% endif %}">
+    <span>All Doctors</span>
+  </a>
+  {% for spec in specialties %}
+    {% if selected_specialty == spec.name %}
+      <a href="{% url 'dr_booking' %}" class="spec-pill active">
+    {% else %}
+      <a href="{% url 'dr_booking' %}?specialty={{ spec.name|urlencode }}" class="spec-pill">
+    {% endif %}
+      {% if spec.icon == 'stethoscope' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 4v5a6 6 0 0 0 12 0V4"/><path d="M10 15v2a4 4 0 0 0 8 0v-3"/><circle cx="18" cy="12" r="2"/></svg>
+      {% elif spec.icon == 'heart' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 21s-7.5-4.7-9.5-9.5C1 7.7 3.5 4.5 7 4.5c2 0 3.7 1 5 2.6 1.3-1.6 3-2.6 5-2.6 3.5 0 6 3.2 4.5 7-2 4.8-9.5 9.5-9.5 9.5z"/><path d="M7 12h2l1.5-3 2 6 1.5-3h3"/></svg>
+      {% elif spec.icon == 'derma' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3s6 6.2 6 11a6 6 0 1 1-12 0c0-4.8 6-11 6-11z"/><path d="M12 10v5"/></svg>
+      {% elif spec.icon == 'pediatric' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M9.5 12h.01M14.5 12h.01M10 15.5c1 .8 3 .8 4 0M12 6c0-1.5 1-2.5 2-2.5"/></svg>
+      {% elif spec.icon == 'neuro' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9.5 4a3.5 3.5 0 0 0-3.5 3.5c0 .7.2 1.3.5 1.8A3.5 3.5 0 0 0 5 12.5c0 1.4.8 2.6 2 3.1V17a3 3 0 0 0 3 3h1V4h-1.5z"/><path d="M14.5 4A3.5 3.5 0 0 1 18 7.5c0 .7-.2 1.3-.5 1.8a3.5 3.5 0 0 1 1.5 3.2c0 1.4-.8 2.6-2 3.1V17a3 3 0 0 1-3 3h-1V4h1.5z"/></svg>
+      {% elif spec.icon == 'ortho' %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M17.5 6.5a2.5 2.5 0 0 0-3.5-3.5l-1 1a2.5 2.5 0 0 0-3.5 3.5l5 5-5 5a2.5 2.5 0 0 0 3.5 3.5l1-1a2.5 2.5 0 0 0 3.5-3.5"/></svg>
+      {% else %}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/></svg>
+      {% endif %}
+      <span>{{ spec.name }}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<!-- Main Workspace Grid -->
+<div class="booking-layout">
+  <!-- Doctors Grid -->
+  <div class="doctors-grid">
+    {% for doc in doctors %}
+      <article class="doc-card">
+        <div class="doc-card-top">
+          <img src="{% static doc.avatar %}" alt="{{ doc.name }}" class="doc-avatar">
+          <div class="doc-head-info">
+            <div class="doc-badge-row">
+              <span class="doc-status-badge {% if doc.status == 'Available' %}badge-avail{% else %}badge-busy{% endif %}">
+                {{ doc.status }}
+              </span>
+            </div>
+            <h2 class="doc-name">{{ doc.name }}</h2>
+            <div class="doc-spec">{{ doc.specialty }}</div>
+            <div class="doc-rating">
+              <span class="star">★</span>
+              <strong>{{ doc.rating }}</strong>
+              <span>({{ doc.reviews }})</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="doc-meta-list">
+          <div class="doc-meta-item">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1565f5" stroke-width="2" stroke-linecap="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>{{ doc.hospital }}</span>
+          </div>
+          <div class="doc-meta-item">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
+            </svg>
+            <span>{{ doc.schedule }}</span>
+          </div>
+          <div class="doc-meta-item doc-fee-line">
+            <span class="fee-tag">Consultation Fee: ₹{{ doc.fee_inr }}</span>
+          </div>
+        </div>
+
+        <div class="doc-actions">
+          <button
+            type="button"
+            class="btn-doc-outline js-open-profile"
+            data-doc-id="{{ doc.slug }}"
+            data-doc-name="{{ doc.name }}"
+            data-doc-spec="{{ doc.specialty }}"
+            data-doc-hospital="{{ doc.hospital }}"
+            data-doc-schedule="{{ doc.schedule }}"
+            data-doc-fee="{{ doc.fee_inr }}"
+            data-doc-exp="{{ doc.experience }}"
+            data-doc-qual="{{ doc.qualifications }}"
+            data-doc-bio="{{ doc.bio }}"
+          >
+            View Profile →
+          </button>
+          <button
+            type="button"
+            class="btn-doc-primary js-open-book"
+            data-doc-id="{{ doc.slug }}"
+            data-doc-name="{{ doc.name }}"
+            data-doc-spec="{{ doc.specialty }}"
+            data-doc-fee="{{ doc.fee_inr }}"
+          >
+            Book Appointment
+          </button>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty-doctors-card">
+        <h3>No matching doctors found</h3>
+        <p>Try clearing your search filters to view all available doctors.</p>
+        <a href="{% url 'dr_booking' %}" class="btn-doc-primary">Reset Filters</a>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Right Sidebar -->
+  <aside class="booking-aside">
+    <div class="aside-card">
+      <div class="aside-head">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1565f5" stroke-width="2" stroke-linecap="round">
+          <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+        </svg>
+        <h3>Your Booking</h3>
+      </div>
+
+      {% if booking %}
+        <div class="your-booking-doc">
+          <img src="{% static booking.doctor.avatar %}" alt="{{ booking.doctor.name }}">
+          <div>
+            <div class="yb-name">{{ booking.doctor.name }}</div>
+            <div class="yb-spec">{{ booking.doctor.specialty }}</div>
+          </div>
+        </div>
+
+        <div class="yb-meta-row">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+            <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+          </svg>
+          <span>{{ booking.date_display }}</span>
+        </div>
+        <div class="yb-meta-row">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
+          </svg>
+          <span>{{ booking.time_display }} • ₹{{ booking.fee_inr }}</span>
+        </div>
+        <div class="yb-meta-row">
+          <span class="small-muted">{{ booking.visit_type }} • {{ booking.meeting_id }}</span>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <a href="{% url 'appointment_ics' booking.id %}" class="btn-doc-outline" style="flex:1; padding:6px 8px; font-size:0.78rem;">Save .ics</a>
+          <a href="{{ booking.google_calendar_url }}" target="_blank" rel="noopener" class="btn-doc-outline" style="flex:1; padding:6px 8px; font-size:0.78rem;">Google Cal</a>
+        </div>
+
+        <form method="post" action="{% url 'cancel_booking' %}">
+          {% csrf_token %}
+          <input type="hidden" name="appointment_id" value="{{ booking.id }}">
+          <button type="submit" class="btn-cancel-booking">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>
+            </svg>
+            <span>Cancel</span>
+          </button>
+        </form>
+
+        {% if upcoming_bookings|length > 1 %}
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9;">
+            <div class="small-muted" style="font-weight: 600; margin-bottom: 4px;">
+              Other scheduled ({{ upcoming_bookings|length|add:"-1" }})
+            </div>
+            {% for extra in upcoming_bookings %}
+              {% if extra.id != booking.id %}
+                <div class="small-muted" style="font-size: 0.78rem; margin-bottom: 3px;">
+                  • {{ extra.doctor.name }} — {{ extra.date_display }}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="no-booking-text">No active booking. Select a doctor to schedule a visit.</p>
+      {% endif %}
+    </div>
+
+    <div class="aside-card help-card">
+      <div class="help-top">
+        <div class="help-icon-circle">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1565f5" stroke-width="2" stroke-linecap="round">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+          </svg>
+        </div>
+        <div>
+          <h3>Need Help?</h3>
+          <p>Call us at</p>
+          <strong>+91 98765 43210</strong>
+        </div>
+      </div>
+
+      <a href="{% url 'ai_bot' %}" class="btn-support-full">Chat with Support</a>
+    </div>
+  </aside>
+</div>
+
+<!-- View Profile Modal -->
+<div class="modal-backdrop" id="profileModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="profTitle">Doctor Profile</h3>
+      <button type="button" class="modal-close" data-close-modal>&times;</button>
+    </div>
+    <div class="profile-modal-body">
+      <p><strong>Specialty:</strong> <span id="profSpec"></span></p>
+      <p><strong>Qualifications:</strong> <span id="profQual"></span></p>
+      <p><strong>Experience:</strong> <span id="profExp"></span></p>
+      <p><strong>Hospital:</strong> <span id="profHospital"></span></p>
+      <p><strong>Schedule:</strong> <span id="profSchedule"></span></p>
+      <p><strong>Consultation Fee:</strong> <span id="profFee"></span></p>
+      <p class="prof-bio" id="profBio"></p>
+    </div>
+    <div class="modal-actions-row">
+      <button type="button" class="btn-doc-outline" data-close-modal>Close</button>
+      <button type="button" class="btn-doc-primary" id="profBookBtn">Book Appointment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Book Appointment Modal -->
+<div class="modal-backdrop" id="bookModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Book Appointment</h3>
+      <button type="button" class="modal-close" data-close-modal>&times;</button>
+    </div>
+    <form method="post" action="{% url 'dr_booking' %}" class="book-modal-form">
+      {% csrf_token %}
+      <input type="hidden" name="doctor_id" id="bookDoctorId">
+
+      <div class="book-summary-banner">
+        <div>
+          <strong id="bookDoctorName">Dr. Smith</strong>
+          <div id="bookDoctorSpec" class="small-muted">General Physician</div>
+        </div>
+        <div class="book-fee-pill" id="bookDoctorFee">₹500</div>
+      </div>
+
+      <label for="bookDate">Select Date</label>
+      <input type="date" id="bookDate" name="date" required value="{{ default_date }}" min="{% now 'Y-m-d' %}">
+
+      <label for="bookTime">Select Time</label>
+      <input type="time" id="bookTime" name="time" required value="10:30">
+
+      <label for="visitType">Consultation Mode</label>
+      <select id="visitType" name="visit_type">
+        <option value="Video Consult">Video Consult</option>
+        <option value="In-Clinic Visit">In-Clinic Visit</option>
+      </select>
+
+      <div class="modal-actions-row">
+        <button type="button" class="btn-doc-outline" data-close-modal>Cancel</button>
+        <button type="submit" class="btn-doc-primary">Confirm Booking</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const profileModal = document.getElementById("profileModal");
+  const bookModal = document.getElementById("bookModal");
+  let activeProfileDoc = null;
+
+  const openBookModal = (id, name, spec, fee) => {
+    document.getElementById("bookDoctorId").value = id;
+    document.getElementById("bookDoctorName").textContent = name;
+    document.getElementById("bookDoctorSpec").textContent = spec;
+    document.getElementById("bookDoctorFee").textContent = `₹${fee}`;
+    bookModal.classList.add("open");
+  };
+
+  document.querySelectorAll(".js-open-profile").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeProfileDoc = {
+        id: btn.dataset.docId,
+        name: btn.dataset.docName,
+        spec: btn.dataset.docSpec,
+        fee: btn.dataset.docFee,
+      };
+      document.getElementById("profTitle").textContent = btn.dataset.docName;
+      document.getElementById("profSpec").textContent = btn.dataset.docSpec;
+      document.getElementById("profQual").textContent = btn.dataset.docQual;
+      document.getElementById("profExp").textContent = btn.dataset.docExp;
+      document.getElementById("profHospital").textContent = btn.dataset.docHospital;
+      document.getElementById("profSchedule").textContent = btn.dataset.docSchedule;
+      document.getElementById("profFee").textContent = `₹${btn.dataset.docFee}`;
+      document.getElementById("profBio").textContent = btn.dataset.docBio;
+      profileModal.classList.add("open");
+    });
+  });
+
+  document.getElementById("profBookBtn").addEventListener("click", () => {
+    profileModal.classList.remove("open");
+    if (activeProfileDoc) {
+      openBookModal(activeProfileDoc.id, activeProfileDoc.name, activeProfileDoc.spec, activeProfileDoc.fee);
+    }
+  });
+
+  document.querySelectorAll(".js-open-book").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openBookModal(btn.dataset.docId, btn.dataset.docName, btn.dataset.docSpec, btn.dataset.docFee);
+    });
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      btn.closest(".modal-backdrop").classList.remove("open");
+    });
+  });
+
+  [profileModal, bookModal].forEach((modal) => {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+  });
+});
+</script>
+{% endblock %}

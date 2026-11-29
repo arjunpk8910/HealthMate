@@ -1,0 +1,374 @@
+/* ============================================================
+   HealthMate  —  Auth Pages CSS
+   Matches: Login, Register, Forgot Password reference image
+   ============================================================ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  /* Soft sky-blue gradient background from reference */
+  background: linear-gradient(160deg, #d9eaff 0%, #bfdbfe 40%, #93c5fd 100%);
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  position: relative;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Animated wave background ───────────────────────────────── */
+.auth-bg-waves {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Large blurred blobs */
+.auth-bg-waves::before {
+  content: "";
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  left: -180px;
+  bottom: -200px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.45) 0%, rgba(147, 197, 253, 0.08) 70%);
+  filter: blur(55px);
+}
+
+.auth-bg-waves::after {
+  content: "";
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  right: -150px;
+  top: -150px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, rgba(191, 219, 254, 0.06) 70%);
+  filter: blur(50px);
+}
+
+.auth-wave-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 240px;
+  opacity: 0.6;
+}
+
+/* ── Card ───────────────────────────────────────────────────── */
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 400px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 24px;
+  padding: 40px 36px 32px;
+  box-shadow: 0 20px 60px rgba(15, 42, 102, 0.14), 0 2px 8px rgba(15, 42, 102, 0.06);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ── Logo / Icon ────────────────────────────────────────────── */
+.auth-logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+/* Heart + ECG icon (Login & Register) */
+.auth-heart-svg {
+  width: 60px;
+  height: 56px;
+  filter: drop-shadow(0 6px 16px rgba(21, 101, 245, 0.32));
+}
+
+/* Lock badge (Forgot / Reset Password) */
+.auth-lock-badge {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #dbeafe, #eff6ff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(29, 118, 255, 0.18), inset 0 0 0 1px rgba(29, 118, 255, 0.1);
+}
+
+.auth-lock-badge svg {
+  color: #1d6ffa;
+}
+
+/* ── Headings ───────────────────────────────────────────────── */
+.auth-heading {
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: #0b1e44;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.auth-sub {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #475569;
+  margin-top: 5px;
+  margin-bottom: 26px;
+  line-height: 1.4;
+}
+
+/* ── Alert messages ─────────────────────────────────────────── */
+.auth-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.auth-alert {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.auth-alert.error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.auth-alert.success {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+/* ── Form ───────────────────────────────────────────────────── */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  position: relative;
+}
+
+/* Input fields — matches the rounded, light-bordered style in reference */
+.auth-input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid #d5dfec;
+  border-radius: 11px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  color: #0f172a;
+  background: #f8fbff;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.auth-input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.auth-input:focus {
+  border-color: #1565f5;
+  background: #ffffff;
+  box-shadow: 0 0 0 3.5px rgba(21, 101, 245, 0.13);
+}
+
+.auth-input.has-toggle {
+  padding-right: 48px;
+}
+
+/* Show/Hide password toggle */
+.pwd-toggle-btn {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.pwd-toggle-btn:hover {
+  color: #1565f5;
+}
+
+/* Forgot Password link (right-aligned, matches reference) */
+.auth-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
+.auth-link {
+  color: #1565f5;
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.auth-link:hover {
+  color: #0940c0;
+  text-decoration: underline;
+}
+
+/* ── Submit Button — solid blue matching reference ──────────── */
+.auth-submit-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #1d78ff 0%, #0a52e1 100%);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  margin-top: 6px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 22px rgba(13, 90, 230, 0.32);
+  transition: background 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+}
+
+.auth-submit-btn:hover {
+  background: linear-gradient(180deg, #1565f5 0%, #0744c8 100%);
+  box-shadow: 0 10px 28px rgba(13, 90, 230, 0.4);
+}
+
+.auth-submit-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 4px 12px rgba(13, 90, 230, 0.28);
+}
+
+/* ── Footer links (Don't have an account? / Already have an account?) ── */
+.auth-footer {
+  text-align: center;
+  margin-top: 20px;
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.auth-footer a {
+  color: #1565f5;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.auth-footer a:hover {
+  color: #0940c0;
+  text-decoration: underline;
+}
+
+/* "Back to Login" link style */
+.auth-back-link {
+  display: block;
+  text-align: center;
+  margin-top: 16px;
+  font-size: 0.88rem;
+  color: #1565f5;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.auth-back-link:hover {
+  color: #0940c0;
+  text-decoration: underline;
+}
+
+.auth-brand-caption {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 0.77rem;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+}
+
+/* ── Dev reset URL box (debug mode only) ────────────────────── */
+.dev-reset-box {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #1e3a8a;
+  text-align: center;
+  word-break: break-all;
+}
+
+.dev-reset-box a {
+  display: inline-block;
+  margin-top: 6px;
+  color: #1565f5;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ── Sent confirmation box ──────────────────────────────────── */
+.auth-sent-box {
+  text-align: center;
+  padding: 20px 10px 10px;
+}
+
+.auth-sent-icon {
+  font-size: 2.5rem;
+  margin-bottom: 10px;
+}
+
+.auth-sent-box h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0b1e44;
+  margin-bottom: 8px;
+}
+
+.auth-sent-box p {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 440px) {
+  .auth-card {
+    padding: 32px 22px 26px;
+    border-radius: 20px;
+  }
+
+  .auth-heading {
+    font-size: 1.5rem;
+  }
+}
