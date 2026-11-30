@@ -14,13 +14,13 @@
     <div class="bot-title-group">
       <div class="bot-avatar-badge" aria-hidden="true">
         <svg viewBox="0 0 32 30" width="24" height="22">
-          <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="#1565f5"/>
+          <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="#1B4332"/>
           <path d="M6 13.5H10.5L13 8L15.8 19.5L18.5 11L20.5 13.5H26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
       <div>
         <h1>AI Health Bot</h1>
-        <p>get help 24x7</p>
+        <p>24/7 Structured Care Assistant</p>
       </div>
     </div>
 
@@ -33,21 +33,52 @@
     </div>
   </header>
 
-  <!-- Chat Stream -->
-  <div class="bot-messages" id="chatMessages">
+  <div class="bot-disclaimer">
+    HealthMate AI provides supportive wellness guidance and schedule organization — not a replacement for a licensed doctor. For medical emergencies, seek immediate care.
+  </div>
+
+  <!-- Big Start Screen (shown before user clicks Start) -->
+  <section class="bot-start-screen" id="botStartScreen" {% if bot_started %}hidden{% endif %}>
+    <div class="bot-start-hero">
+      <div class="bot-start-emblem" aria-hidden="true">
+        <svg viewBox="0 0 48 44" width="44" height="40">
+          <path d="M24 41C24 41 4 28.5 4 14.5C4 7.8 9.2 3 15.5 3C19.4 3 22.6 4.9 24 7.7C25.4 4.9 28.6 3 32.5 3C38.8 3 44 7.8 44 14.5C44 28.5 24 41 24 41Z" fill="#1B4332"/>
+          <path d="M9 20H16L19.5 12L23.5 29L27.5 16L30 20H39" fill="none" stroke="#D8F3DC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>Meet Your Personal Health Assistant</h2>
+      <p>
+        Check symptoms step-by-step, extract medicine alarms from prescriptions,
+        manage doctor appointments, and review your lab records in one calm workspace.
+      </p>
+    </div>
+
+    <form method="post" action="{% url 'start_bot' %}" id="startBotForm" class="bot-start-footer">
+      {% csrf_token %}
+      <button type="submit" class="bot-start-btn" id="startBotBtn">
+        <span>Start</span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+        </svg>
+      </button>
+    </form>
+  </section>
+
+  <!-- Chat Stream (hidden until Start is clicked) -->
+  <div class="bot-messages" id="chatMessages" {% if not bot_started %}hidden{% endif %}>
     {% for item in chat_history %}
       {% if item.role == "assistant" %}
         <div class="msg-row bot-row">
           <div class="msg-bot-avatar" aria-hidden="true">
             <svg viewBox="0 0 32 30" width="18" height="16">
-              <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="#1565f5"/>
+              <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="#1B4332"/>
               <path d="M6 13.5H10.5L13 8L15.8 19.5L18.5 11L20.5 13.5H26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
 
           <div class="msg-col">
             {% if item.msg_type == "welcome_options" %}
-              <div class="bot-bubble">{{ item.text }}</div>
+              <div class="bot-bubble js-format-bot">{{ item.text }}</div>
               <div class="msg-time">{{ item.time_label }}</div>
               <div class="quick-options-card">
                 <button type="button" class="quick-option-btn" id="quickUploadBtn">
@@ -121,7 +152,7 @@
               </div>
               <div class="msg-time">{{ item.time_label }}</div>
             {% else %}
-              <div class="bot-bubble">{{ item.text }}</div>
+              <div class="bot-bubble js-format-bot">{{ item.text }}</div>
               <div class="msg-time">{{ item.time_label }}</div>
             {% endif %}
           </div>
@@ -154,11 +185,11 @@
     {% endfor %}
   </div>
 
-  <!-- Composer -->
-  <form method="post" enctype="multipart/form-data" id="chatForm" class="bot-composer">
+  <!-- Composer (hidden until Start is clicked) -->
+  <form method="post" enctype="multipart/form-data" id="chatForm" class="bot-composer" {% if not bot_started %}hidden{% endif %}>
     {% csrf_token %}
-    <button type="button" class="composer-menu-btn" id="menuQuickBtn" title="Focus quick prompt">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round">
+    <button type="button" class="composer-menu-btn" id="menuQuickBtn" title="Focus message input">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5C6660" stroke-width="2" stroke-linecap="round">
         <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
       </svg>
     </button>
@@ -166,7 +197,7 @@
     <div class="composer-input-pill">
       <input type="file" name="prescription_file" id="prescriptionFileInput" accept="image/*,.pdf" hidden>
       <button type="button" class="icon-btn" id="attachBtn" title="Upload prescription">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#5C6660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
         </svg>
       </button>
@@ -179,16 +210,17 @@
         id="chatInput"
         placeholder="Type your query or upload prescription..."
         autocomplete="off"
+        {% if not bot_started %}disabled{% endif %}
       >
 
-      <button type="button" class="icon-btn" id="micBtn" title="Sample voice prompt">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="icon-btn" id="micBtn" title="Sample query">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5C6660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
         </svg>
       </button>
     </div>
 
-    <button type="submit" class="send-circle-btn" aria-label="Send message">
+    <button type="submit" class="send-circle-btn" id="sendChatBtn" aria-label="Send message">
       <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
         <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
       </svg>

@@ -83,8 +83,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-if os.getenv('DJANGO_DB_ENGINE') == 'sqlite':
+# Set DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT in .env (defaults to MySQL healthmate_db).
+# Set DJANGO_DB_ENGINE=sqlite in .env only if you want local SQLite fallback.
+if os.getenv('DJANGO_DB_ENGINE', '').strip().lower() == 'sqlite':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -95,11 +96,11 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.mysql',
-            'NAME': os.getenv('MYSQL_DATABASE', 'healthmate'),
-            'USER': os.getenv('MYSQL_USER', 'root'),
-            'PASSWORD': os.getenv('MYSQL_PASSWORD', ''),
-            'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),
-            'PORT': os.getenv('MYSQL_PORT', '3306'),
+            'NAME': os.getenv('DB_NAME') or os.getenv('MYSQL_DATABASE', 'healthmate_db'),
+            'USER': os.getenv('DB_USER') or os.getenv('MYSQL_USER', 'root'),
+            'PASSWORD': os.getenv('DB_PASSWORD') if os.getenv('DB_PASSWORD') is not None else os.getenv('MYSQL_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST') or os.getenv('MYSQL_HOST', '127.0.0.1'),
+            'PORT': os.getenv('DB_PORT') or os.getenv('MYSQL_PORT', '3306'),
             'OPTIONS': {
                 'charset': 'utf8mb4',
                 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
@@ -150,6 +151,12 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
+
+# Google OAuth 2.0 (Continue with Google)
+# Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your .env file (or directly here)
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv('GOOGLE_OAUTH_REDIRECT_URI', '').strip()
 
 # Email backend (console for local dev when SMTP is not configured)
 if os.getenv('EMAIL_HOST'):

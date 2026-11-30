@@ -52,7 +52,13 @@ class HealthMateAuthAndFlowTests(TestCase):
     def test_register_login_logout_and_password_reset(self):
         reg_resp = self._register_user("Priya Nair", "priya@example.com", "secret123")
         self.assertEqual(reg_resp.status_code, 200)
-        self.assertContains(reg_resp, "Welcome back, Priya")
+        self.assertContains(reg_resp, "Connect Google Account")
+        dash_resp = self.client.get(reverse("dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertContains(dash_resp, "Welcome back, Priya")
+        self.assertContains(dash_resp, "No upcoming appointments scheduled")
+        self.assertContains(dash_resp, "No medicines scheduled for today")
+        self.assertContains(dash_resp, "No medical reports uploaded yet")
         self.assertTrue(User.objects.filter(email="priya@example.com").exists())
         self.assertTrue(UserProfile.objects.filter(full_name="Priya Nair").exists())
         self.assertTrue(Doctor.objects.exists())
@@ -100,21 +106,22 @@ class HealthMateAuthAndFlowTests(TestCase):
     def test_dashboard_medicines_and_vitals_persist(self):
         self._register_user()
         user = User.objects.get(email="arjun@example.com")
-        med = MedicineSchedule.objects.filter(user=user, taken=False).first()
-        self.assertIsNotNone(med)
-
-        resp = self.client.post(reverse("toggle_medicine"), {"med_id": med.id}, follow=True)
-        self.assertEqual(resp.status_code, 200)
-        med.refresh_from_db()
-        self.assertTrue(med.taken)
-        self.assertEqual(med.status, "Taken")
+        self.assertFalse(MedicineSchedule.objects.filter(user=user).exists())
 
         # Add medicine
         self.client.post(
             reverse("add_medicine"),
             {"name": "Zinc 50mg", "dose": "Night Dose", "time_label": "09:30 PM"},
         )
-        self.assertTrue(MedicineSchedule.objects.filter(user=user, name="Zinc 50mg").exists())
+        med = MedicineSchedule.objects.filter(user=user, name="Zinc 50mg").first()
+        self.assertIsNotNone(med)
+        self.assertFalse(med.taken)
+
+        resp = self.client.post(reverse("toggle_medicine"), {"med_id": med.id}, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        med.refresh_from_db()
+        self.assertTrue(med.taken)
+        self.assertEqual(med.status, "Taken")
 
         # Update vitals
         self.client.post(
@@ -169,9 +176,9 @@ class HealthMateAuthAndFlowTests(TestCase):
         self._register_user()
         user = User.objects.get(email="arjun@example.com")
 
-        resp = self.client.post(reverse("ai_bot"), {"prompt": "How is my blood glucose?"}, follow=True)
+        resp = self.client.post(reverse("ai_bot"), {"prompt": "I have a mild headache"}, follow=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Blood Glucose")
+        self.assertContains(resp, "headache")
 
         fake_rx = SimpleUploadedFile("vitamin_rx.png", b"fake-image-bytes", content_type="image/png")
         upload_resp = self.client.post(
@@ -212,6 +219,16 @@ class HealthMateAuthAndFlowTests(TestCase):
     def test_workout_toggle_updates_weekly_log_and_pdfs(self):
         self._register_user()
         user = User.objects.get(email="arjun@example.com")
+        self.assertFalse(WorkoutRoutine.objects.filter(user=user).exists())
+
+        add_resp = self.client.post(
+            reverse("add_custom_workout"),
+            {"title": "Evening Stretch", "category": "Custom", "duration_min": "15", "description": "Light stretch"},
+            follow=True,
+        )
+        self.assertEqual(add_resp.status_code, 200)
+        self.assertContains(add_resp, "Evening Stretch")
+
         pending_routine = WorkoutRoutine.objects.filter(user=user, completed=False).first()
         self.assertIsNotNone(pending_routine)
 
@@ -222,26 +239,30 @@ class HealthMateAuthAndFlowTests(TestCase):
         after_mins = WeeklyActivityLog.objects.get(user=user, day_index=today_idx).minutes
         self.assertEqual(after_mins, before_mins + pending_routine.duration_min)
 
-        add_resp = self.client.post(
-            reverse("add_custom_workout"),
-            {"title": "Evening Stretch", "category": "Custom", "duration_min": "15", "description": "Light stretch"},
-            follow=True,
-        )
-        self.assertEqual(add_resp.status_code, 200)
-        self.assertContains(add_resp, "Evening Stretch")
-
         workout_pdf = self.client.get(reverse("workout_plans_pdf"))
         self.assertEqual(workout_pdf.status_code, 200)
         self.assertEqual(workout_pdf["Content-Type"], "application/pdf")
 
-        report_pdf = self.client.get(reverse("report_pdf", kwargs={"report_id": "cbc"}))
+        # Add a report and download its PDF
+        self.client.post(
+            reverse("add_report"),
+            {"name": "Blood Test", "provider": "City Lab", "status": "Normal", "summary": "All normal."},
+        )
+        rep = HealthReport.objects.filter(user=user, name="Blood Test").first()
+        self.assertIsNotNone(rep)
+        report_pdf = self.client.get(reverse("report_pdf", kwargs={"report_id": rep.slug}))
         self.assertEqual(report_pdf.status_code, 200)
         self.assertEqual(report_pdf["Content-Type"], "application/pdf")
 
     def test_user_data_isolation(self):
         self._register_user("User One", "one@example.com", "pass1234")
         user_one = User.objects.get(email="one@example.com")
+        self.client.post(
+            reverse("add_medicine"),
+            {"name": "Vitamin D", "dose": "Morning", "time_label": "08:00 AM"},
+        )
         med_one = MedicineSchedule.objects.filter(user=user_one).first()
+        self.assertIsNotNone(med_one)
         self.client.get(reverse("logout_view"))
 
         self._register_user("User Two", "two@example.com", "pass1234")

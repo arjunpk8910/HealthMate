@@ -20,8 +20,8 @@
           <svg viewBox="0 0 48 44" class="brand-heart-svg">
             <defs>
               <linearGradient id="heartGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#3894ff"/>
-                <stop offset="100%" stop-color="#0e5ef2"/>
+                <stop offset="0%" stop-color="#40916C"/>
+                <stop offset="100%" stop-color="#D96B43"/>
               </linearGradient>
             </defs>
             <path d="M24 41C24 41 4 28.5 4 14.5C4 7.8 9.2 3 15.5 3C19.4 3 22.6 4.9 24 7.7C25.4 4.9 28.6 3 32.5 3C38.8 3 44 7.8 44 14.5C44 28.5 24 41 24 41Z" fill="url(#heartGrad)"/>
@@ -87,8 +87,8 @@
           </div>
           <div class="promo-text">Stay Healthy<br>Stay Happy</div>
           <svg class="promo-wave" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 24 Q 55 4, 110 22 T 200 14 L 200 40 L 0 40 Z" fill="rgba(56, 148, 255, 0.35)"/>
-            <path d="M0 30 Q 65 14, 130 28 T 200 22 L 200 40 L 0 40 Z" fill="rgba(29, 116, 255, 0.45)"/>
+            <path d="M0 24 Q 55 4, 110 22 T 200 14 L 200 40 L 0 40 Z" fill="rgba(216, 243, 220, 0.2)"/>
+            <path d="M0 30 Q 65 14, 130 28 T 200 22 L 200 40 L 0 40 Z" fill="rgba(217, 107, 67, 0.28)"/>
           </svg>
         </div>
       </div>
@@ -153,7 +153,11 @@
 
           <div class="popover-wrap">
             <button type="button" class="profile-btn" id="profileToggle" aria-label="User menu">
-              <span class="profile-initials-avatar">{{ user_initials|default:"HM" }}</span>
+              {% if user_profile.avatar_url %}
+                <img src="{{ user_profile.avatar_url }}" alt="{{ user_display_name }}" class="profile-avatar" referrerpolicy="no-referrer">
+              {% else %}
+                <span class="profile-initials-avatar">{{ user_initials|default:"HM" }}</span>
+              {% endif %}
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#334155" stroke-width="2.2" stroke-linecap="round">
                 <polyline points="6 9 12 15 18 9"/>
               </svg>

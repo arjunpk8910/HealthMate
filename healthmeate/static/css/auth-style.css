@@ -1,6 +1,6 @@
 /* ============================================================
-   HealthMate  —  Auth Pages CSS
-   Matches: Login, Register, Forgot Password reference image
+   HealthMate — Auth Pages CSS
+   Editorial Healthcare Palette: Forest Green, Warm Alabaster & Terracotta
    ============================================================ */
 
 *, *::before, *::after {
@@ -12,9 +12,8 @@
 body {
   font-family: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
   min-height: 100vh;
-  /* Soft sky-blue gradient background from reference */
-  background: linear-gradient(160deg, #d9eaff 0%, #bfdbfe 40%, #93c5fd 100%);
-  color: #0f172a;
+  background: linear-gradient(155deg, #FAF8F5 0%, #EFECE4 48%, #E4ECE4 100%);
+  color: #1F2421;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,7 +23,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── Animated wave background ───────────────────────────────── */
+/* ── Subtle botanical wave background ───────────────────────── */
 .auth-bg-waves {
   position: fixed;
   inset: 0;
@@ -33,28 +32,27 @@ body {
   overflow: hidden;
 }
 
-/* Large blurred blobs */
 .auth-bg-waves::before {
   content: "";
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: 620px;
+  height: 620px;
   border-radius: 50%;
   left: -180px;
-  bottom: -200px;
-  background: radial-gradient(circle, rgba(96, 165, 250, 0.45) 0%, rgba(147, 197, 253, 0.08) 70%);
+  bottom: -220px;
+  background: radial-gradient(circle, rgba(27, 67, 50, 0.14) 0%, rgba(216, 243, 220, 0.06) 70%);
   filter: blur(55px);
 }
 
 .auth-bg-waves::after {
   content: "";
   position: absolute;
-  width: 500px;
-  height: 500px;
+  width: 520px;
+  height: 520px;
   border-radius: 50%;
-  right: -150px;
-  top: -150px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, rgba(191, 219, 254, 0.06) 70%);
+  right: -160px;
+  top: -160px;
+  background: radial-gradient(circle, rgba(217, 107, 67, 0.12) 0%, rgba(250, 248, 245, 0.04) 70%);
   filter: blur(50px);
 }
 
@@ -65,7 +63,7 @@ body {
   bottom: 0;
   width: 100%;
   height: 240px;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 /* ── Card ───────────────────────────────────────────────────── */
@@ -73,14 +71,12 @@ body {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 400px;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  max-width: 408px;
+  background: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 24px;
   padding: 40px 36px 32px;
-  box-shadow: 0 20px 60px rgba(15, 42, 102, 0.14), 0 2px 8px rgba(15, 42, 102, 0.06);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 20px 54px rgba(27, 67, 50, 0.09), 0 2px 10px rgba(31, 36, 33, 0.04);
 }
 
 /* ── Logo / Icon ────────────────────────────────────────────── */
@@ -90,27 +86,25 @@ body {
   margin-bottom: 16px;
 }
 
-/* Heart + ECG icon (Login & Register) */
 .auth-heart-svg {
   width: 60px;
   height: 56px;
-  filter: drop-shadow(0 6px 16px rgba(21, 101, 245, 0.32));
+  filter: drop-shadow(0 6px 14px rgba(27, 67, 50, 0.22));
 }
 
-/* Lock badge (Forgot / Reset Password) */
 .auth-lock-badge {
   width: 76px;
   height: 76px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #dbeafe, #eff6ff);
+  background: #D8F3DC;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 16px rgba(29, 118, 255, 0.18), inset 0 0 0 1px rgba(29, 118, 255, 0.1);
+  box-shadow: 0 4px 16px rgba(27, 67, 50, 0.12), inset 0 0 0 1px rgba(27, 67, 50, 0.1);
 }
 
 .auth-lock-badge svg {
-  color: #1d6ffa;
+  color: #1B4332;
 }
 
 /* ── Headings ───────────────────────────────────────────────── */
@@ -118,7 +112,7 @@ body {
   text-align: center;
   font-size: 1.7rem;
   font-weight: 800;
-  color: #0b1e44;
+  color: #1F2421;
   letter-spacing: -0.025em;
   line-height: 1.2;
 }
@@ -126,7 +120,7 @@ body {
 .auth-sub {
   text-align: center;
   font-size: 0.9rem;
-  color: #475569;
+  color: #5C6660;
   margin-top: 5px;
   margin-bottom: 26px;
   line-height: 1.4;
@@ -145,21 +139,21 @@ body {
   border-radius: 10px;
   font-size: 0.84rem;
   font-weight: 500;
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
+  background: #D8F3DC;
+  color: #1B4332;
+  border: 1px solid #B7E4C7;
 }
 
 .auth-alert.error {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: #FDF0EC;
+  color: #B44320;
+  border-color: #F4C4B4;
 }
 
 .auth-alert.success {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #bbf7d0;
+  background: #D8F3DC;
+  color: #1B4332;
+  border-color: #B7E4C7;
 }
 
 /* ── Form ───────────────────────────────────────────────────── */
@@ -173,36 +167,34 @@ body {
   position: relative;
 }
 
-/* Input fields — matches the rounded, light-bordered style in reference */
 .auth-input {
   width: 100%;
   padding: 14px 16px;
-  border: 1.5px solid #d5dfec;
+  border: 1.5px solid #E6E1D6;
   border-radius: 11px;
   font-size: 0.95rem;
   font-family: inherit;
-  color: #0f172a;
-  background: #f8fbff;
+  color: #1F2421;
+  background: #FAF8F5;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .auth-input::placeholder {
-  color: #94a3b8;
+  color: #8A928C;
   font-weight: 400;
 }
 
 .auth-input:focus {
-  border-color: #1565f5;
-  background: #ffffff;
-  box-shadow: 0 0 0 3.5px rgba(21, 101, 245, 0.13);
+  border-color: #1B4332;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3.5px rgba(27, 67, 50, 0.11);
 }
 
 .auth-input.has-toggle {
   padding-right: 48px;
 }
 
-/* Show/Hide password toggle */
 .pwd-toggle-btn {
   position: absolute;
   right: 13px;
@@ -210,7 +202,7 @@ body {
   transform: translateY(-50%);
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #8A928C;
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -220,10 +212,9 @@ body {
 }
 
 .pwd-toggle-btn:hover {
-  color: #1565f5;
+  color: #1B4332;
 }
 
-/* Forgot Password link (right-aligned, matches reference) */
 .auth-forgot-row {
   display: flex;
   justify-content: flex-end;
@@ -231,7 +222,7 @@ body {
 }
 
 .auth-link {
-  color: #1565f5;
+  color: #1B4332;
   text-decoration: none;
   font-size: 0.86rem;
   font-weight: 600;
@@ -239,72 +230,71 @@ body {
 }
 
 .auth-link:hover {
-  color: #0940c0;
+  color: #D96B43;
   text-decoration: underline;
 }
 
-/* ── Submit Button — solid blue matching reference ──────────── */
+/* ── Submit Button — Muted Terracotta ───────────────────────── */
 .auth-submit-btn {
   width: 100%;
   padding: 14px 16px;
   border: none;
   border-radius: 11px;
-  background: linear-gradient(180deg, #1d78ff 0%, #0a52e1 100%);
-  color: #ffffff;
+  background: #D96B43;
+  color: #FFFFFF;
   font-size: 1rem;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
   margin-top: 6px;
   letter-spacing: 0.01em;
-  box-shadow: 0 8px 22px rgba(13, 90, 230, 0.32);
+  box-shadow: 0 8px 20px rgba(217, 107, 67, 0.28);
   transition: background 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
 }
 
 .auth-submit-btn:hover {
-  background: linear-gradient(180deg, #1565f5 0%, #0744c8 100%);
-  box-shadow: 0 10px 28px rgba(13, 90, 230, 0.4);
+  background: #C45932;
+  box-shadow: 0 10px 26px rgba(217, 107, 67, 0.36);
 }
 
 .auth-submit-btn:active {
   transform: translateY(1px);
-  box-shadow: 0 4px 12px rgba(13, 90, 230, 0.28);
+  box-shadow: 0 4px 12px rgba(217, 107, 67, 0.24);
 }
 
-/* ── Footer links (Don't have an account? / Already have an account?) ── */
+/* ── Footer links ───────────────────────────────────────────── */
 .auth-footer {
   text-align: center;
   margin-top: 20px;
   font-size: 0.88rem;
-  color: #475569;
+  color: #5C6660;
 }
 
 .auth-footer a {
-  color: #1565f5;
+  color: #1B4332;
   font-weight: 700;
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 .auth-footer a:hover {
-  color: #0940c0;
+  color: #D96B43;
   text-decoration: underline;
 }
 
-/* "Back to Login" link style */
 .auth-back-link {
   display: block;
   text-align: center;
   margin-top: 16px;
   font-size: 0.88rem;
-  color: #1565f5;
+  color: #1B4332;
   font-weight: 600;
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 .auth-back-link:hover {
-  color: #0940c0;
+  color: #D96B43;
   text-decoration: underline;
 }
 
@@ -312,19 +302,19 @@ body {
   text-align: center;
   margin-top: 14px;
   font-size: 0.77rem;
-  color: #94a3b8;
+  color: #8A928C;
   letter-spacing: 0.02em;
 }
 
-/* ── Dev reset URL box (debug mode only) ────────────────────── */
+/* ── Dev reset URL box ──────────────────────────────────────── */
 .dev-reset-box {
   margin-top: 16px;
   padding: 12px 14px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #FAF8F5;
+  border: 1px solid #E6E1D6;
   border-radius: 10px;
   font-size: 0.84rem;
-  color: #1e3a8a;
+  color: #1F2421;
   text-align: center;
   word-break: break-all;
 }
@@ -332,7 +322,7 @@ body {
 .dev-reset-box a {
   display: inline-block;
   margin-top: 6px;
-  color: #1565f5;
+  color: #D96B43;
   font-weight: 700;
   text-decoration: underline;
 }
@@ -351,14 +341,66 @@ body {
 .auth-sent-box h2 {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #0b1e44;
+  color: #1F2421;
   margin-bottom: 8px;
 }
 
 .auth-sent-box p {
   font-size: 0.88rem;
-  color: #475569;
+  color: #5C6660;
   line-height: 1.5;
+}
+
+/* ── "or" divider ───────────────────────────────────────────── */
+.auth-or-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: #8A928C;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.auth-or-divider::before,
+.auth-or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #E6E1D6;
+}
+
+/* ── Google OAuth button ────────────────────────────────────── */
+.auth-google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 1.5px solid #E6E1D6;
+  border-radius: 11px;
+  background: #FFFFFF;
+  color: #1F2421;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  box-shadow: 0 2px 6px rgba(31, 36, 33, 0.04);
+}
+
+.auth-google-btn:hover {
+  border-color: #1B4332;
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.09);
+  background: #FAF8F5;
+}
+
+.auth-google-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 /* ── Responsive ─────────────────────────────────────────────── */

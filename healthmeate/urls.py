@@ -8,6 +8,9 @@ urlpatterns = [
     path("forgot-password/", views.forgot_password_view, name="forgot_password"),
     path("reset-password/<uidb64>/<token>/", views.reset_password_view, name="reset_password"),
     path("logout/", views.logout_view, name="logout_view"),
+    path("connect-google/", views.connect_google_view, name="connect_google"),
+    path("auth/google/", views.google_oauth_login, name="google_oauth_login"),
+    path("auth/google/callback/", views.google_oauth_callback, name="google_oauth_callback"),
 
     # ── Dashboard & Vitals & Medicines ─────────────────────────────────────────
     path("", views.dashboard, name="dashboard"),
@@ -28,6 +31,7 @@ urlpatterns = [
 
     # ── AI Health Bot ───────────────────────────────────────────────────────────
     path("bot/", views.ai_bot, name="ai_bot"),
+    path("bot/start/", views.start_bot, name="start_bot"),
     path("bot/sync-calendar/", views.sync_prescription_calendar, name="sync_prescription_calendar"),
     path("bot/edit-rx/", views.edit_prescription, name="edit_prescription"),
     path("bot/reset/", views.reset_chat, name="reset_chat"),

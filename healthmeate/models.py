@@ -2,6 +2,7 @@ from datetime import datetime
 from urllib.parse import quote_plus
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -51,15 +52,20 @@ class UserProfile(models.Model):
     emergency_contact_phone = models.CharField(max_length=30, blank=True)
     emergency_contact_relation = models.CharField(max_length=60, blank=True)
 
-    # ── Daily Vitals (updated from dashboard) ─────────────────────────────────
-    heart_rate = models.PositiveIntegerField(default=72)
-    steps = models.PositiveIntegerField(default=6240)
+    # ── Daily Vitals (logged by user, empty until recorded) ───────────────────
+    heart_rate = models.PositiveIntegerField(null=True, blank=True)
+    steps = models.PositiveIntegerField(default=0)
     step_goal = models.PositiveIntegerField(default=10000)
-    sleep_minutes = models.PositiveIntegerField(default=435)
-    sleep_score = models.PositiveIntegerField(default=85)
+    sleep_minutes = models.PositiveIntegerField(null=True, blank=True)
+    sleep_score = models.PositiveIntegerField(null=True, blank=True)
 
     # ── Integrations ──────────────────────────────────────────────────────────
+    google_sub = models.CharField(max_length=64, blank=True, db_index=True)
+    avatar_url = models.URLField(max_length=500, blank=True)
     google_calendar_connected = models.BooleanField(default=False)
+    google_access_token = models.TextField(blank=True, default="")
+    google_refresh_token = models.TextField(blank=True, default="")
+    google_token_expiry = models.DateTimeField(null=True, blank=True)
 
     # ── Timestamps ────────────────────────────────────────────────────────────
     created_at = models.DateTimeField(auto_now_add=True)
@@ -140,12 +146,22 @@ class UserProfile(models.Model):
 
     @property
     def sleep_duration(self):
+        if self.sleep_minutes is None:
+            return "--h --m"
         hours = self.sleep_minutes // 60
         mins = self.sleep_minutes % 60
         return f"{hours}h {mins}m"
 
     @property
+    def sleep_hours_input(self):
+        if self.sleep_minutes is None:
+            return ""
+        return f"{round(self.sleep_minutes / 60, 2)}"
+
+    @property
     def sleep_quality_label(self):
+        if self.sleep_score is None:
+            return "Not logged yet"
         if self.sleep_score >= 80:
             return "Good Quality"
         if self.sleep_score >= 60:
@@ -154,6 +170,8 @@ class UserProfile(models.Model):
 
     @property
     def heart_rate_status(self):
+        if self.heart_rate is None:
+            return "Not logged yet"
         if 60 <= self.heart_rate <= 100:
             return "Normal • Resting"
         if self.heart_rate < 60:
@@ -180,6 +198,8 @@ class Doctor(models.Model):
     hospital = models.CharField(max_length=150)
     location = models.CharField(max_length=80)
     schedule = models.CharField(max_length=100)
+    available_days = models.CharField(max_length=120, default="Mon–Sat")
+    available_slots = models.CharField(max_length=200, default="09:30, 10:30, 11:30, 14:30, 16:00, 17:30")
     fee_inr = models.PositiveIntegerField(default=500)
     experience = models.CharField(max_length=40, default="10 years")
     qualifications = models.CharField(max_length=150, default="MBBS, MD")
@@ -230,12 +250,30 @@ class Appointment(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_SCHEDULED)
     fee_inr = models.PositiveIntegerField(default=500)
     meeting_id = models.CharField(max_length=40, blank=True)
+    google_event_id = models.CharField(max_length=160, blank=True, default="")
+    reason = models.CharField(max_length=255, blank=True)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "hm_appointments"
         ordering = ["appointment_date", "appointment_time", "-created_at"]
+
+    def clean(self):
+        super().clean()
+        if self.status != self.STATUS_CANCELLED and self.doctor_id and self.appointment_date and self.appointment_time:
+            conflict = Appointment.objects.filter(
+                doctor_id=self.doctor_id,
+                appointment_date=self.appointment_date,
+                appointment_time=self.appointment_time,
+            ).exclude(status=self.STATUS_CANCELLED)
+            if self.pk:
+                conflict = conflict.exclude(pk=self.pk)
+            if conflict.exists():
+                raise ValidationError(
+                    "This doctor is already booked for the selected date and time slot. Please choose another slot."
+                )
 
     def __str__(self):
         return f"{self.user.email} -> {self.doctor.name} ({self.appointment_date})"
@@ -284,7 +322,11 @@ class MedicineSchedule(models.Model):
     instructions = models.CharField(max_length=200, blank=True)
     status = models.CharField(max_length=30, default="Pending")
     taken = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
     synced_to_calendar = models.BooleanField(default=False)
+    google_event_id = models.CharField(max_length=160, blank=True, default="")
     source = models.CharField(max_length=30, default="manual")
     sort_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

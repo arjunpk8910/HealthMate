@@ -1,8 +1,8 @@
 .bot-shell {
-  background: #ffffff;
-  border: 1px solid #e2eaf6;
+  background: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 20px;
-  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8px 28px rgba(31, 36, 33, 0.05);
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 118px);
@@ -14,8 +14,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  border-bottom: 1px solid #eef2f8;
-  background: #ffffff;
+  border-bottom: 1px solid #E6E1D6;
+  background: #FFFFFF;
 }
 
 .bot-title-group {
@@ -28,7 +28,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #eef4ff;
+  background: #D8F3DC;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -37,13 +37,13 @@
 .bot-title-group h1 {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #0b224f;
+  color: #1F2421;
   line-height: 1.2;
 }
 
 .bot-title-group p {
   font-size: 0.8rem;
-  color: #64748b;
+  color: #5C6660;
 }
 
 .bot-status-actions {
@@ -58,41 +58,155 @@
   gap: 6px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #16a34a;
+  color: #1B4332;
 }
 
 .online-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #22c55e;
+  background: #2D6A4F;
 }
 
 .reset-chat-btn {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  background: #FAF8F5;
+  border: 1px solid #E6E1D6;
+  color: #5C6660;
   font-size: 0.78rem;
   font-weight: 600;
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .reset-chat-btn:hover {
-  background: #e2e8f0;
+  background: #EFECE4;
+  color: #1F2421;
 }
 
-/* Chat Stream */
+/* ── Big Start Screen ──────────────────────────────────────── */
+.bot-start-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 48px 28px 40px;
+  background: linear-gradient(180deg, #FAF8F5 0%, #F4F7F4 100%);
+  text-align: center;
+}
+
+.bot-start-screen[hidden] {
+  display: none;
+}
+
+.bot-start-hero {
+  margin: auto 0;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.bot-start-emblem {
+  width: 86px;
+  height: 86px;
+  border-radius: 24px;
+  background: #D8F3DC;
+  border: 1px solid #B7E4C7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 28px rgba(27, 67, 50, 0.1);
+  margin-bottom: 6px;
+}
+
+.bot-start-hero h2 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #1F2421;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.bot-start-hero p {
+  font-size: 0.96rem;
+  color: #5C6660;
+  line-height: 1.6;
+}
+
+.bot-start-footer {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding-top: 24px;
+}
+
+.bot-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 240px;
+  padding: 16px 42px;
+  border: none;
+  border-radius: 999px;
+  background: #1D4ED8;
+  color: #FFFFFF;
+  font-size: 1.12rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 28px rgba(29, 78, 216, 0.34);
+  transition: background-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+
+.bot-start-btn:hover {
+  background: #1E40AF;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(29, 78, 216, 0.42);
+}
+
+.bot-disclaimer {
+  padding: 8px 20px;
+  background: #FAF8F5;
+  border-bottom: 1px solid #E6E1D6;
+  font-size: 0.78rem;
+  color: #5C6660;
+  text-align: center;
+}
+
+.bot-start-btn:active {
+  transform: translateY(0);
+}
+
+@keyframes botFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.bot-reveal {
+  animation: botFadeIn 0.25s ease-out;
+}
+
+/* ── Chat Stream ───────────────────────────────────────────── */
 .bot-messages {
   flex: 1;
   padding: 22px 24px;
-  background: #fafcff;
+  background: #FAF8F5;
   display: flex;
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
   max-height: calc(100vh - 270px);
+}
+
+.bot-messages[hidden],
+.bot-composer[hidden] {
+  display: none;
 }
 
 .msg-row {
@@ -109,7 +223,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #eef4ff;
+  background: #D8F3DC;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -128,26 +242,28 @@
 }
 
 .bot-bubble {
-  background: #ffffff;
-  border: 1px solid #e6edf7;
+  background: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 14px;
-  padding: 12px 16px;
+  padding: 13px 17px;
   font-size: 0.94rem;
-  color: #0f172a;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  color: #1F2421;
+  line-height: 1.55;
+  box-shadow: 0 2px 10px rgba(31, 36, 33, 0.03);
 }
 
 .user-bubble {
-  background: #e2e9fc;
-  color: #0f172a;
+  background: #1B4332;
+  color: #FFFFFF;
   border-radius: 14px;
   padding: 12px 16px;
   font-size: 0.94rem;
+  box-shadow: 0 4px 12px rgba(27, 67, 50, 0.16);
 }
 
 .msg-time {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #5C6660;
   margin-top: 5px;
 }
 
@@ -158,27 +274,27 @@
 /* Quick Options Card */
 .quick-options-card {
   margin-top: 8px;
-  background: #ffffff;
-  border: 1px solid #dce5f2;
+  background: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 14px;
   overflow: hidden;
-  max-width: 310px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  max-width: 330px;
+  box-shadow: 0 4px 14px rgba(31, 36, 33, 0.04);
   display: flex;
   flex-direction: column;
 }
 
 .quick-option-btn {
-  background: #ffffff;
+  background: #FFFFFF;
   border: none;
-  border-bottom: 1px solid #eef2f8;
-  padding: 11px 16px;
-  text-align: center;
-  font-size: 0.86rem;
-  font-weight: 500;
-  color: #1565f5;
+  border-bottom: 1px solid #EFECE4;
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #1B4332;
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .quick-option-btn:last-child {
@@ -186,24 +302,25 @@
 }
 
 .quick-option-btn:hover {
-  background: #f0f6ff;
+  background: #D8F3DC;
+  color: #122E22;
 }
 
 /* User Uploaded Prescription Card */
 .user-upload-card {
-  background: #e2e9fc;
-  border: 1px solid #cbd7f9;
+  background: #E8F3EA;
+  border: 1px solid #B7E4C7;
   border-radius: 16px;
   padding: 14px;
   max-width: 340px;
-  box-shadow: 0 4px 14px rgba(21, 101, 245, 0.08);
+  box-shadow: 0 4px 14px rgba(27, 67, 50, 0.08);
 }
 
 .rx-file-preview {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.85);
   border-radius: 12px;
   padding: 10px;
   margin-bottom: 10px;
@@ -214,37 +331,37 @@
   height: 66px;
   object-fit: cover;
   border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid #E6E1D6;
+  background: #FFFFFF;
   flex-shrink: 0;
 }
 
 .rx-file-name {
   font-weight: 700;
   font-size: 0.88rem;
-  color: #0f172a;
+  color: #1F2421;
   word-break: break-word;
 }
 
 .rx-file-size {
   font-size: 0.78rem;
-  color: #475569;
+  color: #5C6660;
   margin-top: 2px;
 }
 
 .user-upload-text {
   font-size: 0.92rem;
-  color: #0f172a;
+  color: #1F2421;
 }
 
 /* Extracted Prescription Schedule Card */
 .extracted-card {
-  background: #ffffff;
-  border: 1px solid #dce5f2;
+  background: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 16px;
   padding: 16px 18px;
   max-width: 460px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 4px 16px rgba(31, 36, 33, 0.05);
 }
 
 .extracted-head {
@@ -258,8 +375,8 @@
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid #E6E1D6;
+  background: #FFFFFF;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -270,25 +387,25 @@
 .cal31-top {
   width: 100%;
   height: 8px;
-  background: #1565f5;
+  background: #1B4332;
 }
 
 .cal31-badge span {
   font-size: 0.75rem;
   font-weight: 800;
-  color: #1565f5;
+  color: #1B4332;
   line-height: 1.4;
 }
 
 .extracted-head h3 {
   font-size: 0.98rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #1F2421;
 }
 
 .extracted-head p {
   font-size: 0.78rem;
-  color: #64748b;
+  color: #5C6660;
 }
 
 .rx-list {
@@ -306,12 +423,12 @@
 
 .rx-list strong {
   font-size: 0.92rem;
-  color: #0f172a;
+  color: #1F2421;
 }
 
 .rx-list span {
   font-size: 0.8rem;
-  color: #475569;
+  color: #5C6660;
   padding-left: 14px;
 }
 
@@ -320,7 +437,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.79rem;
-  color: #334155;
+  color: #5C6660;
   margin-bottom: 12px;
 }
 
@@ -332,8 +449,8 @@
 }
 
 .btn-sync-cal {
-  background: #1565f5;
-  color: #ffffff;
+  background: #D96B43;
+  color: #FFFFFF;
   border: none;
   border-radius: 9px;
   padding: 9px 14px;
@@ -343,13 +460,13 @@
 }
 
 .btn-sync-cal:hover {
-  background: #0f52cc;
+  background: #C45932;
 }
 
 .btn-edit-rx {
-  background: #ffffff;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
+  background: #FFFFFF;
+  color: #1F2421;
+  border: 1px solid #E6E1D6;
   border-radius: 9px;
   padding: 8px 14px;
   font-size: 0.83rem;
@@ -358,7 +475,7 @@
 }
 
 .btn-edit-rx:hover {
-  background: #f8fafc;
+  background: #FAF8F5;
 }
 
 /* Composer */
@@ -367,16 +484,16 @@
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
-  border-top: 1px solid #eef2f8;
-  background: #ffffff;
+  border-top: 1px solid #E6E1D6;
+  background: #FFFFFF;
 }
 
 .composer-menu-btn {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1px solid #dce5f2;
-  background: #ffffff;
+  border: 1px solid #E6E1D6;
+  background: #FAF8F5;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -389,10 +506,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #ffffff;
-  border: 1px solid #dce5f2;
+  background: #FAF8F5;
+  border: 1px solid #E6E1D6;
   border-radius: 999px;
   padding: 7px 14px;
+}
+
+.composer-input-pill:focus-within {
+  background: #FFFFFF;
+  border-color: #1B4332;
 }
 
 .composer-input-pill input[type="text"] {
@@ -400,7 +522,8 @@
   border: none;
   outline: none;
   font-size: 0.92rem;
-  color: #0f172a;
+  color: #1F2421;
+  background: transparent;
   min-width: 0;
 }
 
@@ -416,12 +539,12 @@
 }
 
 .icon-btn:hover {
-  background: #f1f5f9;
+  background: #EFECE4;
 }
 
 .file-chip {
-  background: #eff6ff;
-  color: #1565f5;
+  background: #D8F3DC;
+  color: #1B4332;
   font-size: 0.76rem;
   font-weight: 600;
   padding: 3px 8px;
@@ -437,16 +560,16 @@
   height: 42px;
   border-radius: 50%;
   border: none;
-  background: #1565f5;
-  color: #ffffff;
+  background: #D96B43;
+  color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(21, 101, 245, 0.3);
+  box-shadow: 0 4px 12px rgba(217, 107, 67, 0.3);
 }
 
 .send-circle-btn:hover {
-  background: #0f52cc;
+  background: #C45932;
 }

@@ -241,7 +241,7 @@ def compute_weekly_stats(user):
 
 @transaction.atomic
 def provision_user_health_data(user, full_name=None):
-    """Ensure a user has a complete set of initial health records in MySQL."""
+    """Ensure a user has a clean UserProfile and empty weekly logs in the database (no fake user data)."""
     ensure_doctors_seeded()
 
     resolved_name = (full_name or user.first_name or user.username or "Member").strip()
@@ -249,207 +249,23 @@ def provision_user_health_data(user, full_name=None):
         user=user,
         defaults={
             "full_name": resolved_name,
-            "heart_rate": 72,
-            "steps": 6240,
+            "heart_rate": None,
+            "steps": 0,
             "step_goal": 10000,
-            "sleep_minutes": 435,
-            "sleep_score": 85,
-            "google_calendar_connected": True,
+            "sleep_minutes": None,
+            "sleep_score": None,
+            "google_calendar_connected": False,
         },
     )
 
-    if not user.medicines.exists():
-        starter_meds = [
-            {
-                "name": "Paracetamol 500mg",
-                "dose": "Morning Dose",
-                "time_label": "08:00 AM",
-                "instructions": "1 Tab after food",
-                "status": "Taken",
-                "taken": True,
-                "synced_to_calendar": True,
-                "source": "default",
-                "sort_order": 1,
-            },
-            {
-                "name": "Amoxicillin 250mg",
-                "dose": "Afternoon Dose",
-                "time_label": "02:00 PM",
-                "instructions": "1 Cap before food",
-                "status": "Pending",
-                "taken": False,
-                "synced_to_calendar": True,
-                "source": "default",
-                "sort_order": 2,
-            },
-            {
-                "name": "Paracetamol 500mg",
-                "dose": "Evening Dose",
-                "time_label": "08:00 PM",
-                "instructions": "1 Tab after food",
-                "status": "Upcoming",
-                "taken": False,
-                "synced_to_calendar": False,
-                "source": "default",
-                "sort_order": 3,
-            },
-        ]
-        for med in starter_meds:
-            MedicineSchedule.objects.create(user=user, **med)
-
-    if not user.appointments.exists():
-        default_doc = Doctor.objects.filter(slug="dr_smith").first() or Doctor.objects.first()
-        if default_doc:
-            tomorrow = timezone.localdate() + timedelta(days=1)
-            appt = Appointment.objects.create(
-                user=user,
-                doctor=default_doc,
-                appointment_date=tomorrow,
-                appointment_time=time(10, 30),
-                visit_type=Appointment.VISIT_VIDEO,
-                status=Appointment.STATUS_SCHEDULED,
-                fee_inr=default_doc.fee_inr,
-                meeting_id="HM-KOCHI-1030",
-            )
-            appt.meeting_id = f"HM-{default_doc.location[:5].upper()}-{1000 + appt.id}"
-            appt.save(update_fields=["meeting_id"])
-
-    if not user.workout_routines.exists():
-        starter_routines = [
-            {
-                "slug": "cardio_morning",
-                "title": "Morning Cardio & Stretch",
-                "category": "Cardio",
-                "duration_min": 15,
-                "intensity": "Low-Medium Intensity",
-                "calories": 120,
-                "illustration": "cardio",
-                "description": "Dynamic stretching, jump rope, and light jog. Focus on mobility.",
-                "completed": True,
-                "completed_at": "07:30 AM",
-            },
-            {
-                "slug": "post_work_strength",
-                "title": "Post-Work Strength",
-                "category": "Strength",
-                "duration_min": 25,
-                "intensity": "Medium-High Intensity",
-                "calories": 210,
-                "illustration": "strength",
-                "description": "Bodyweight squats, push-ups, dumbbell rows, core circuit.",
-                "completed": False,
-                "completed_at": "Pending",
-            },
-            {
-                "slug": "post_meal_walk",
-                "title": "Post-Meal Walking Goals",
-                "category": "Walking",
-                "duration_min": 20,
-                "intensity": "Light Intensity",
-                "calories": 90,
-                "illustration": "walking",
-                "description": "Brisk post-dinner walk. Ideal for digestion and metabolic health.",
-                "completed": False,
-                "completed_at": "Pending",
-            },
-            {
-                "slug": "breathing_mindfulness",
-                "title": "Breathing & Mindfulness",
-                "category": "Mindfulness",
-                "duration_min": 10,
-                "intensity": "Relaxation",
-                "calories": 35,
-                "illustration": "mindfulness",
-                "description": "Box breathing, posture alignment, and restorative cooling down.",
-                "completed": True,
-                "completed_at": "08:15 PM",
-            },
-        ]
-        for r in starter_routines:
-            WorkoutRoutine.objects.create(user=user, **r)
-
     if not user.weekly_logs.exists():
-        today_idx = timezone.localdate().weekday()
-        baseline_minutes = [20, 25, 15, 30, 20, 15, 15]
         for idx, label in enumerate(DAY_LABELS):
-            if idx < today_idx:
-                mins = baseline_minutes[idx]
-                done = True
-            elif idx == today_idx:
-                mins = 25
-                done = True
-            else:
-                mins = 0
-                done = False
             WeeklyActivityLog.objects.create(
                 user=user,
                 day_index=idx,
                 day_label=label,
-                minutes=mins,
-                done=done,
+                minutes=0,
+                done=False,
             )
-        sync_today_workout_log(user)
-
-    if not user.reports.exists():
-        today = timezone.localdate()
-        starter_reports = [
-            {
-                "slug": "cbc",
-                "name": "Complete Blood Count (CBC)",
-                "report_date": today - timedelta(days=5),
-                "provider": "Dr. Smith",
-                "status": "Normal",
-                "summary": "Hemoglobin 14.2 g/dL, WBC 6,800 /mcL, Platelets 245,000 /mcL. All parameters within healthy reference range.",
-                "metrics_json": [
-                    ["Hemoglobin", "14.2 g/dL", "13.5 - 17.5 g/dL", "Normal"],
-                    ["WBC Count", "6,800 /mcL", "4,500 - 11,000 /mcL", "Normal"],
-                    ["Platelets", "245,000 /mcL", "150,000 - 450,000 /mcL", "Normal"],
-                ],
-            },
-            {
-                "slug": "lipid",
-                "name": "Lipid Profile",
-                "report_date": today - timedelta(days=11),
-                "provider": "Care Plus Lab",
-                "status": "Normal",
-                "summary": "Total Cholesterol 176 mg/dL, HDL 52 mg/dL, LDL 102 mg/dL, Triglycerides 110 mg/dL.",
-                "metrics_json": [
-                    ["Total Cholesterol", "176 mg/dL", "< 200 mg/dL", "Normal"],
-                    ["HDL Cholesterol", "52 mg/dL", "> 40 mg/dL", "Normal"],
-                    ["LDL Cholesterol", "102 mg/dL", "< 130 mg/dL", "Normal"],
-                ],
-            },
-            {
-                "slug": "glucose",
-                "name": "Blood Glucose (Fasting)",
-                "report_date": today - timedelta(days=17),
-                "provider": "Apollo Lab",
-                "status": "Slightly High",
-                "summary": "Fasting plasma glucose is mildly elevated at 108 mg/dL. Post-meal walking and reduced refined sugar advised.",
-                "metrics_json": [
-                    ["Fasting Blood Sugar", "108 mg/dL", "70 - 99 mg/dL", "Slightly High"],
-                    ["HbA1c (Est.)", "5.8 %", "< 5.7 %", "Borderline"],
-                ],
-            },
-        ]
-        for rep in starter_reports:
-            HealthReport.objects.create(user=user, **rep)
-
-    if not user.chat_messages.exists():
-        build_welcome_chat_message(user)
-
-    if not user.notifications.exists():
-        Notification.objects.create(
-            user=user,
-            title="Medicine Reminder",
-            message="Amoxicillin 250mg due at 02:00 PM",
-            category="medicine",
-        )
-        Notification.objects.create(
-            user=user,
-            title="Upcoming Video Consult",
-            message="Dr. Smith • Tomorrow at 10:30 AM",
-            category="appointment",
-        )
 
     return profile

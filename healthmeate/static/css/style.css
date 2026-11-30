@@ -5,9 +5,9 @@
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #f4f7fb;
-  color: #1e293b;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #FAF8F5;
+  color: #1F2421;
   line-height: 1.5;
 }
 
@@ -19,8 +19,8 @@ body {
 /* Sidebar */
 .sidebar {
   width: 230px;
-  background-color: #0f172a;
-  color: #f8fafc;
+  background-color: #1B4332;
+  color: #FFFFFF;
   padding: 24px 16px;
   flex-shrink: 0;
 }
@@ -28,7 +28,7 @@ body {
 .brand {
   font-size: 1.35rem;
   font-weight: 700;
-  color: #38bdf8;
+  color: #D8F3DC;
   margin-bottom: 28px;
   padding: 0 10px;
 }
@@ -40,7 +40,7 @@ body {
 }
 
 .nav-link {
-  color: #cbd5e1;
+  color: #E2EFE6;
   text-decoration: none;
   padding: 10px 14px;
   border-radius: 8px;
@@ -49,8 +49,8 @@ body {
 }
 
 .nav-link:hover {
-  background-color: #1e293b;
-  color: #ffffff;
+  background-color: rgba(216, 243, 220, 0.14);
+  color: #FFFFFF;
 }
 
 /* Main Area */
@@ -61,14 +61,15 @@ body {
 }
 
 .topbar {
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #E6E1D6;
   padding: 18px 28px;
 }
 
 .topbar h1 {
   font-size: 1.4rem;
   font-weight: 600;
+  color: #1F2421;
 }
 
 .page-body {
@@ -79,11 +80,11 @@ body {
 
 /* Cards & Grids */
 .card {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  background-color: #FFFFFF;
+  border: 1px solid #E6E1D6;
   border-radius: 12px;
   padding: 20px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 8px rgba(31, 36, 33, 0.04);
 }
 
 .stats-grid {
@@ -108,12 +109,12 @@ body {
   font-size: 1.65rem;
   font-weight: 700;
   margin: 8px 0 4px;
-  color: #0f172a;
+  color: #1F2421;
 }
 
 .stat-sub,
 .muted {
-  color: #64748b;
+  color: #5C6660;
   font-size: 0.9rem;
 }
 
@@ -145,31 +146,32 @@ body {
 }
 
 .btn-primary {
-  background-color: #0284c7;
-  color: #ffffff;
+  background-color: #D96B43;
+  color: #FFFFFF;
 }
 
 .btn-primary:hover {
-  background-color: #0369a1;
+  background-color: #C45932;
 }
 
 .btn-secondary {
-  background-color: #e2e8f0;
-  color: #0f172a;
+  background-color: #EFECE4;
+  color: #1F2421;
   margin-top: 10px;
 }
 
 .btn-secondary:hover {
-  background-color: #cbd5e1;
+  background-color: #E6E1D6;
 }
 
 .input-control {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #E6E1D6;
   border-radius: 8px;
   font-size: 0.95rem;
-  background-color: #ffffff;
+  background-color: #FFFFFF;
+  color: #1F2421;
 }
 
 .stack-form {
@@ -188,11 +190,11 @@ body {
 
 .disclaimer {
   font-size: 0.85rem;
-  color: #64748b;
-  background-color: #f8fafc;
+  color: #5C6660;
+  background-color: #FAF8F5;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E6E1D6;
 }
 
 .chat-messages {
@@ -211,12 +213,14 @@ body {
 }
 
 .chat-bubble.assistant {
-  background-color: #f1f5f9;
+  background-color: #FFFFFF;
+  border: 1px solid #E6E1D6;
   align-self: flex-start;
 }
 
 .chat-bubble.user {
-  background-color: #e0f2fe;
+  background-color: #1B4332;
+  color: #FFFFFF;
   align-self: flex-end;
 }
 
@@ -240,7 +244,7 @@ body {
   display: flex;
   justify-content: space-between;
   padding: 10px 12px;
-  background-color: #f8fafc;
+  background-color: #FAF8F5;
   border-radius: 8px;
 }
 
@@ -252,8 +256,8 @@ body {
 .message {
   padding: 12px 14px;
   border-radius: 8px;
-  background-color: #dcfce7;
-  color: #166534;
+  background-color: #D8F3DC;
+  color: #1B4332;
 }
 
 @media (max-width: 768px) {

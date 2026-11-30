@@ -1,6 +1,10 @@
 from datetime import date, datetime, time
 from pathlib import Path
 import re
+import secrets
+from urllib.parse import urlencode
+
+import requests as http_requests
 
 from django.conf import settings
 from django.contrib import messages
@@ -10,7 +14,9 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage
 from django.core.mail import send_mail
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.core.validators import validate_email
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -150,8 +156,8 @@ def register_view(request):
             )
             provision_user_health_data(user, full_name=full_name)
             auth_login(request, user)
-            messages.success(request, f"Welcome to HealthMate, {full_name.split()[0]}! Your account is ready.")
-            return redirect("dashboard")
+            messages.success(request, f"Welcome to HealthMate, {full_name.split()[0]}! Connect Google Calendar or skip to continue.")
+            return redirect("connect_google")
 
     return render(
         request,
@@ -248,6 +254,219 @@ def logout_view(request):
     return redirect("login")
 
 
+@login_required
+def connect_google_view(request):
+    """Step 4 onboarding: Connect Google Calendar or Skip for Now."""
+    profile = provision_user_health_data(request.user)
+    if request.method == "POST":
+        action = request.POST.get("action", "skip")
+        if action == "connect":
+            profile.google_calendar_connected = True
+            profile.save(update_fields=["google_calendar_connected"])
+            messages.success(request, "Google Calendar connected! Medicine alarms & appointments will sync automatically.")
+        else:
+            profile.google_calendar_connected = False
+            profile.save(update_fields=["google_calendar_connected"])
+            messages.info(request, "You can connect Google Calendar anytime from your Dashboard.")
+        return redirect("dashboard")
+
+    return render(request, "healthmeate/auth_connect_google.html", {"profile": profile})
+
+
+def _get_google_redirect_uri(request, route_name="google_oauth_callback"):
+    """Strictly use the configured OAuth redirect URI so it matches Google Cloud Console."""
+    if route_name == "google_oauth_callback":
+        configured = getattr(settings, "GOOGLE_OAUTH_REDIRECT_URI", "").strip()
+    else:
+        configured = getattr(settings, "GOOGLE_REDIRECT_URI", "").strip()
+    if configured:
+        return configured
+    return request.build_absolute_uri(reverse(route_name))
+
+
+def _make_oauth_state(origin: str) -> str:
+    signer = TimestampSigner(salt="healthmate-google-oauth")
+    return signer.sign(f"{origin}:{secrets.token_urlsafe(16)}")
+
+
+def _verify_oauth_state(state: str, expected_state: str | None) -> tuple[bool, str]:
+    if not state:
+        return False, "login"
+    if expected_state and secrets.compare_digest(state, expected_state):
+        return True, "login"
+    signer = TimestampSigner(salt="healthmate-google-oauth")
+    try:
+        unsigned = signer.unsign(state, max_age=600)
+        origin = unsigned.split(":", 1)[0]
+        return True, ("register" if origin == "register" else "login")
+    except (BadSignature, SignatureExpired):
+        return False, "login"
+
+
+def google_oauth_login(request):
+    """Redirect the user to Google's OAuth 2.0 account selector & consent screen."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    origin = request.GET.get("origin", "login")
+    fallback_route = "register" if origin == "register" else "login"
+
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
+    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        messages.error(
+            request,
+            "Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET "
+            "to your .env file (or config/settings.py) and restart the server.",
+        )
+        return redirect(fallback_route)
+
+    state = _make_oauth_state(fallback_route)
+    request.session["google_oauth_state"] = state
+    request.session["google_oauth_origin"] = fallback_route
+
+    next_url = request.GET.get("next", "").strip()
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        request.session["google_oauth_next"] = next_url
+    else:
+        request.session.pop("google_oauth_next", None)
+
+    params = {
+        "client_id": client_id,
+        "redirect_uri": _get_google_redirect_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "online",
+        "prompt": "select_account",
+        "state": state,
+    }
+    auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
+    return redirect(auth_url)
+
+
+def google_oauth_callback(request):
+    """Handle Google OAuth 2.0 callback, verify identity, and sign in or create HealthMate user."""
+    session_origin = request.session.pop("google_oauth_origin", None)
+    state = request.GET.get("state", "")
+    expected_state = request.session.pop("google_oauth_state", None)
+    state_ok, signed_origin = _verify_oauth_state(state, expected_state)
+    fallback_route = session_origin or signed_origin
+
+    if request.GET.get("error"):
+        messages.error(request, "Google sign-in was cancelled or denied.")
+        return redirect(fallback_route)
+
+    if not state_ok:
+        messages.error(request, "Invalid Google sign-in session state. Please try again.")
+        return redirect(fallback_route)
+
+    code = request.GET.get("code", "").strip()
+    if not code:
+        messages.error(request, "Google authorization code was missing. Please try again.")
+        return redirect(fallback_route)
+
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
+    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        messages.error(request, "Google OAuth credentials are missing in settings.")
+        return redirect(fallback_route)
+
+    try:
+        token_resp = http_requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": _get_google_redirect_uri(request),
+                "grant_type": "authorization_code",
+            },
+            timeout=10,
+        )
+        token_data = token_resp.json()
+        if token_resp.status_code != 200 or "access_token" not in token_data:
+            messages.error(request, "Could not complete Google authentication. Please try again.")
+            return redirect(fallback_route)
+
+        userinfo = {}
+        ui_resp = http_requests.get(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": f"Bearer {token_data['access_token']}"},
+            timeout=10,
+        )
+        if ui_resp.status_code == 200:
+            userinfo = ui_resp.json()
+        elif token_data.get("id_token"):
+            from google.auth.transport import requests as google_auth_requests
+            from google.oauth2 import id_token as google_id_token
+
+            userinfo = google_id_token.verify_oauth2_token(
+                token_data["id_token"],
+                google_auth_requests.Request(),
+                client_id,
+            )
+    except Exception:
+        messages.error(request, "Unable to verify your Google account right now. Please try again.")
+        return redirect(fallback_route)
+
+    google_sub = str(userinfo.get("sub", "")).strip()
+    email = str(userinfo.get("email", "")).strip().lower()
+    if not email or not userinfo.get("email_verified", True):
+        messages.error(request, "Your Google account did not provide a verified email address.")
+        return redirect(fallback_route)
+
+    full_name = str(userinfo.get("name", "")).strip() or email.split("@")[0].title()
+    first_name = str(userinfo.get("given_name", "")).strip() or full_name.split()[0]
+    family_name = str(userinfo.get("family_name", "")).strip()
+    picture = str(userinfo.get("picture", "")).strip()
+
+    user = None
+    if google_sub:
+        linked_profile = UserProfile.objects.select_related("user").filter(google_sub=google_sub).first()
+        if linked_profile:
+            user = linked_profile.user
+    if user is None:
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+
+    if user:
+        if not user.is_active:
+            messages.error(request, "This account is currently inactive.")
+            return redirect("login")
+        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        profile = provision_user_health_data(user, full_name=full_name)
+        updated_fields = []
+        if google_sub and not profile.google_sub:
+            profile.google_sub = google_sub
+            updated_fields.append("google_sub")
+        if picture and profile.avatar_url != picture:
+            profile.avatar_url = picture
+            updated_fields.append("avatar_url")
+        if updated_fields:
+            profile.save(update_fields=updated_fields)
+        messages.success(request, f"Welcome back, {first_name}!")
+    else:
+        user = User.objects.create_user(
+            username=email,
+            email=email,
+            password=None,
+            first_name=first_name[:30],
+            last_name=family_name[:30],
+        )
+        user.set_unusable_password()
+        user.save()
+        profile = provision_user_health_data(user, full_name=full_name)
+        profile.google_sub = google_sub
+        profile.avatar_url = picture
+        profile.save(update_fields=["google_sub", "avatar_url"])
+        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, f"Welcome to HealthMate, {first_name}! Your account is ready.")
+
+    next_url = request.session.pop("google_oauth_next", "")
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return redirect(next_url)
+    return redirect("dashboard")
+
+
 # ---------------------------------------------------------------------------
 # Core Application Views (Protected + MySQL Backed)
 # ---------------------------------------------------------------------------
@@ -266,7 +485,7 @@ def dashboard(request):
         "profile": profile,
         "booking": booking,
         "medicines": medicines,
-        "heart_rate": profile.heart_rate,
+        "heart_rate": profile.heart_rate if profile.heart_rate is not None else "--",
         "heart_rate_status": profile.heart_rate_status,
         "steps": profile.steps_formatted,
         "step_goal": profile.step_goal_formatted,
@@ -274,7 +493,7 @@ def dashboard(request):
         "steps_deg": profile.steps_deg,
         "sleep_duration": profile.sleep_duration,
         "sleep_quality": profile.sleep_quality_label,
-        "sleep_score": f"{profile.sleep_score}%",
+        "sleep_score": f"{profile.sleep_score}% score" if profile.sleep_score is not None else "Log sleep to see score",
         "reports": reports,
     }
     return render(request, "healthmeate/dashboard.html", context)
@@ -330,18 +549,23 @@ def delete_medicine(request):
 def update_vitals(request):
     profile = provision_user_health_data(request.user)
     try:
-        hr = int(request.POST.get("heart_rate", profile.heart_rate))
-        steps = int(request.POST.get("steps", profile.steps))
-        step_goal = int(request.POST.get("step_goal", profile.step_goal))
-        sleep_hours = float(request.POST.get("sleep_hours", profile.sleep_minutes / 60))
+        hr_raw = request.POST.get("heart_rate", "").strip()
+        steps_raw = request.POST.get("steps", "").strip()
+        goal_raw = request.POST.get("step_goal", "").strip()
+        sleep_raw = request.POST.get("sleep_hours", "").strip()
 
-        profile.heart_rate = max(35, min(220, hr))
-        profile.steps = max(0, min(100000, steps))
-        profile.step_goal = max(1000, min(100000, step_goal))
-        profile.sleep_minutes = max(60, min(960, round(sleep_hours * 60)))
-        profile.sleep_score = min(99, max(45, round((profile.sleep_minutes / 480) * 90)))
+        if hr_raw:
+            profile.heart_rate = max(35, min(220, int(hr_raw)))
+        if steps_raw:
+            profile.steps = max(0, min(100000, int(steps_raw)))
+        if goal_raw:
+            profile.step_goal = max(1000, min(100000, int(goal_raw)))
+        if sleep_raw:
+            sleep_hours = float(sleep_raw)
+            profile.sleep_minutes = max(60, min(960, round(sleep_hours * 60)))
+            profile.sleep_score = min(99, max(45, round((profile.sleep_minutes / 480) * 90)))
         profile.save()
-        messages.success(request, "Health metrics updated.")
+        messages.success(request, "Health metrics saved to your profile.")
     except (ValueError, TypeError):
         messages.error(request, "Please enter valid numeric values for your metrics.")
     return redirect("dashboard")
@@ -403,18 +627,40 @@ def dr_booking(request):
             messages.error(request, "Please select a valid appointment time.")
             return redirect("dr_booking")
 
-        appt = Appointment.objects.create(
-            user=request.user,
-            doctor=doctor,
-            appointment_date=parsed_date,
-            appointment_time=parsed_time,
-            visit_type=visit_type,
-            status=Appointment.STATUS_SCHEDULED,
-            fee_inr=doctor.fee_inr,
-            meeting_id="HM-PENDING",
-        )
-        appt.meeting_id = f"HM-{doctor.location[:5].upper()}-{1000 + appt.id}"
-        appt.save(update_fields=["meeting_id"])
+        reason = request.POST.get("reason", "").strip()[:255]
+
+        with transaction.atomic():
+            conflict_exists = (
+                Appointment.objects.select_for_update()
+                .filter(
+                    doctor=doctor,
+                    appointment_date=parsed_date,
+                    appointment_time=parsed_time,
+                )
+                .exclude(status=Appointment.STATUS_CANCELLED)
+                .exists()
+            )
+            if conflict_exists:
+                messages.error(
+                    request,
+                    f"{doctor.name} is already booked on {parsed_date.strftime('%d %b %Y')} at {parsed_time.strftime('%I:%M %p')}. "
+                    "Please choose a different time slot or doctor.",
+                )
+                return redirect("dr_booking")
+
+            appt = Appointment.objects.create(
+                user=request.user,
+                doctor=doctor,
+                appointment_date=parsed_date,
+                appointment_time=parsed_time,
+                visit_type=visit_type,
+                status=Appointment.STATUS_SCHEDULED,
+                fee_inr=doctor.fee_inr,
+                reason=reason,
+                meeting_id="HM-PENDING",
+            )
+            appt.meeting_id = f"HM-{doctor.location[:5].upper()}-{1000 + appt.id}"
+            appt.save(update_fields=["meeting_id"])
 
         Notification.objects.create(
             user=request.user,
@@ -526,7 +772,11 @@ def ai_bot(request):
     if not ChatMessage.objects.filter(user=request.user).exists():
         build_welcome_chat_message(request.user)
 
+    started_key = f"bot_started_{request.user.id}"
+    state_key = f"bot_state_{request.user.id}"
+
     if request.method == "POST":
+        request.session[started_key] = True
         prompt = request.POST.get("prompt", "").strip()
         uploaded_file = request.FILES.get("prescription_file")
         now_label = _format_human_time()
@@ -568,6 +818,7 @@ def ai_bot(request):
                     "synced": False,
                 },
             )
+            request.session[state_key] = {"topic": None, "step": 0, "data": {}}
         elif prompt:
             ChatMessage.objects.create(
                 user=request.user,
@@ -576,7 +827,9 @@ def ai_bot(request):
                 text=prompt,
                 time_label=now_label,
             )
-            reply = generate_health_reply(prompt, user=request.user)
+            current_state = request.session.get(state_key) or {"topic": None, "step": 0, "data": {}}
+            reply, updated_state = generate_health_reply(prompt, user=request.user, state=current_state)
+            request.session[state_key] = updated_state
             ChatMessage.objects.create(
                 user=request.user,
                 role=ChatMessage.ROLE_ASSISTANT,
@@ -587,6 +840,7 @@ def ai_bot(request):
 
         return redirect("ai_bot")
 
+    bot_started = bool(request.session.get(started_key, False))
     chat_history = list(ChatMessage.objects.filter(user=request.user))
     latest_rx = (
         ChatMessage.objects.filter(user=request.user, msg_type="extracted_schedule")
@@ -597,10 +851,20 @@ def ai_bot(request):
 
     context = {
         "active_page": "ai_bot",
+        "bot_started": bot_started,
         "chat_history": chat_history,
         "calendar_synced": calendar_synced,
     }
     return render(request, "healthmeate/ai_bot.html", context)
+
+
+@login_required
+@require_POST
+def start_bot(request):
+    request.session[f"bot_started_{request.user.id}"] = True
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return HttpResponse('{"ok": true}', content_type="application/json")
+    return redirect("ai_bot")
 
 
 @login_required
@@ -732,6 +996,8 @@ def edit_prescription(request):
 def reset_chat(request):
     ChatMessage.objects.filter(user=request.user).delete()
     build_welcome_chat_message(request.user)
+    request.session.pop(f"bot_started_{request.user.id}", None)
+    request.session.pop(f"bot_state_{request.user.id}", None)
     messages.info(request, "AI Health Bot conversation reset.")
     return redirect("ai_bot")
 

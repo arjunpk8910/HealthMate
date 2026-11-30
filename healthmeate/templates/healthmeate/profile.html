@@ -6,7 +6,7 @@
 {% block extra_css %}
 <style>
   .profile-hero {
-    background: linear-gradient(135deg, #1d78ff 0%, #0a52e1 100%);
+    background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%);
     border-radius: 20px;
     padding: 32px 36px;
     display: flex;
@@ -14,56 +14,56 @@
     gap: 24px;
     color: #fff;
     margin-bottom: 28px;
-    box-shadow: 0 8px 28px rgba(13,90,230,0.22);
+    box-shadow: 0 8px 28px rgba(27,67,50,0.22);
   }
   .profile-avatar-circle {
     width: 80px; height: 80px;
     border-radius: 50%;
-    background: rgba(255,255,255,0.22);
+    background: rgba(216,243,220,0.22);
     display: flex; align-items: center; justify-content: center;
     font-size: 2rem; font-weight: 800; color: #fff;
     flex-shrink: 0;
-    border: 3px solid rgba(255,255,255,0.4);
+    border: 3px solid rgba(216,243,220,0.45);
     letter-spacing: 1px;
   }
   .profile-hero-info h2 { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
   .profile-hero-info p  { font-size: 0.9rem; opacity: 0.85; margin: 0; }
   .profile-hero-badges  { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   .profile-hero-badges span {
-    background: rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.16);
     border-radius: 20px;
     padding: 4px 14px;
     font-size: 0.8rem; font-weight: 600;
-    border: 1px solid rgba(255,255,255,0.28);
+    border: 1px solid rgba(216,243,220,0.28);
   }
 
   .profile-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
   .profile-tab-btn {
     padding: 9px 20px;
-    border: 1.5px solid #d5dfec;
+    border: 1.5px solid #E6E1D6;
     border-radius: 10px;
     background: #fff;
-    font-size: 0.88rem; font-weight: 600; color: #475569;
+    font-size: 0.88rem; font-weight: 600; color: #5C6660;
     cursor: pointer; transition: all 0.18s ease;
   }
   .profile-tab-btn.active,
-  .profile-tab-btn:hover { background: #1d78ff; color: #fff; border-color: #1d78ff; }
+  .profile-tab-btn:hover { background: #1B4332; color: #fff; border-color: #1B4332; }
 
   .profile-section { display: none; }
   .profile-section.active { display: block; }
 
   .profile-card {
     background: #fff;
-    border: 1px solid #e8eef6;
+    border: 1px solid #E6E1D6;
     border-radius: 16px;
     padding: 28px 30px;
     margin-bottom: 20px;
-    box-shadow: 0 2px 12px rgba(15,42,102,0.06);
+    box-shadow: 0 4px 16px rgba(31,36,33,0.04);
   }
   .profile-card h3 {
-    font-size: 1rem; font-weight: 700; color: #0b1e44;
+    font-size: 1rem; font-weight: 700; color: #1F2421;
     margin-bottom: 20px; padding-bottom: 10px;
-    border-bottom: 2px solid #eaf2ff;
+    border-bottom: 2px solid #EFECE4;
     display: flex; align-items: center; gap: 8px;
   }
 
@@ -74,70 +74,70 @@
   .form-field { display: flex; flex-direction: column; gap: 5px; }
   .form-field.full { grid-column: 1 / -1; }
   .form-field label {
-    font-size: 0.82rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;
+    font-size: 0.82rem; font-weight: 600; color: #5C6660; text-transform: uppercase; letter-spacing: 0.04em;
   }
   .form-field input,
   .form-field select,
   .form-field textarea {
     padding: 11px 14px;
-    border: 1.5px solid #d5dfec;
+    border: 1.5px solid #E6E1D6;
     border-radius: 10px;
-    font-size: 0.93rem; font-family: inherit; color: #0f172a;
-    background: #f8fbff;
+    font-size: 0.93rem; font-family: inherit; color: #1F2421;
+    background: #FAF8F5;
     outline: none; transition: border-color 0.18s, box-shadow 0.18s;
     resize: vertical;
   }
   .form-field input:focus,
   .form-field select:focus,
   .form-field textarea:focus {
-    border-color: #1d78ff; background: #fff;
-    box-shadow: 0 0 0 3px rgba(29,120,255,0.12);
+    border-color: #1B4332; background: #fff;
+    box-shadow: 0 0 0 3px rgba(27,67,50,0.1);
   }
   .form-field textarea { min-height: 80px; }
 
   .save-btn {
     padding: 11px 28px;
-    background: linear-gradient(180deg,#1d78ff,#0a52e1);
+    background: #D96B43;
     color: #fff; border: none; border-radius: 10px;
     font-size: 0.95rem; font-weight: 700; font-family: inherit;
     cursor: pointer; margin-top: 6px;
-    box-shadow: 0 6px 18px rgba(13,90,230,0.28);
+    box-shadow: 0 6px 18px rgba(217,107,67,0.28);
     transition: background 0.18s, transform 0.1s;
   }
-  .save-btn:hover { background: linear-gradient(180deg,#1565f5,#0744c8); }
+  .save-btn:hover { background: #C45932; }
   .save-btn:active { transform: translateY(1px); }
 
   .data-row {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem;
+    padding: 12px 0; border-bottom: 1px solid #EFECE4; font-size: 0.9rem;
   }
   .data-row:last-child { border-bottom: none; }
-  .data-row-label { color: #64748b; font-weight: 500; }
-  .data-row-val   { color: #0b1e44; font-weight: 600; }
+  .data-row-label { color: #5C6660; font-weight: 500; }
+  .data-row-val   { color: #1F2421; font-weight: 600; }
 
   .alert-msg {
     padding: 10px 16px; border-radius: 10px; font-size: 0.87rem; font-weight: 500;
     margin-bottom: 16px;
   }
-  .alert-msg.success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
-  .alert-msg.error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .alert-msg.success { background: #D8F3DC; color: #1B4332; border: 1px solid #B7E4C7; }
+  .alert-msg.error   { background: #FDF0EC; color: #B44320; border: 1px solid #F4C4B4; }
 
   .appt-mini-row {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 0; border-bottom: 1px solid #f1f5f9;
+    padding: 10px 0; border-bottom: 1px solid #EFECE4;
     font-size: 0.88rem;
   }
   .appt-mini-row:last-child { border-bottom: none; }
   .appt-status-badge {
     padding: 2px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600;
   }
-  .badge-scheduled { background:#dbeafe; color:#1e40af; }
-  .badge-completed { background:#dcfce7; color:#15803d; }
-  .badge-cancelled { background:#fef2f2; color:#b91c1c; }
+  .badge-scheduled { background:#D8F3DC; color:#1B4332; }
+  .badge-completed { background:#EFECE4; color:#1F2421; }
+  .badge-cancelled { background:#FDF0EC; color:#B44320; }
 
   .security-info {
-    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px;
-    padding: 14px 18px; margin-bottom: 20px; font-size: 0.87rem; color: #15803d;
+    background: #D8F3DC; border: 1px solid #B7E4C7; border-radius: 12px;
+    padding: 14px 18px; margin-bottom: 20px; font-size: 0.87rem; color: #1B4332;
   }
 </style>
 {% endblock %}
