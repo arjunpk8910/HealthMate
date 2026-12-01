@@ -77,7 +77,9 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   if (attachBtn) attachBtn.addEventListener("click", triggerFilePicker);
-  if (quickUploadBtn) quickUploadBtn.addEventListener("click", triggerFilePicker);
+  document.querySelectorAll(".js-quick-upload").forEach((btn) => {
+    btn.addEventListener("click", triggerFilePicker);
+  });
 
   if (fileInput && fileChip) {
     fileInput.addEventListener("change", () => {

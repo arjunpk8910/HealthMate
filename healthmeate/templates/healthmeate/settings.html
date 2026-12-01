@@ -1,0 +1,463 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+
+{% block title %}Settings — HealthMate{% endblock %}
+
+{% block extra_css %}
+<style>
+  .settings-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .settings-header h1 {
+    font-size: 1.85rem;
+    font-weight: 700;
+    color: #1F2421;
+    letter-spacing: -0.02em;
+  }
+  .settings-header p {
+    font-size: 0.94rem;
+    color: #5C6660;
+    margin-top: 2px;
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .settings-card {
+    background: #FFFFFF;
+    border: 1px solid #E6E1D6;
+    border-radius: 18px;
+    padding: 24px;
+    box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
+    margin-bottom: 20px;
+  }
+  .settings-card h2 {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #1F2421;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #EFECE4;
+  }
+  .passport-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .passport-frame {
+    width: 132px;
+    height: 164px;
+    border-radius: 14px;
+    border: 2px solid #E6E1D6;
+    background: #FAF8F5;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(31, 36, 33, 0.06);
+  }
+  .passport-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .passport-initials {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: #1B4332;
+    background: #D8F3DC;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .passport-hint {
+    font-size: 0.8rem;
+    color: #5C6660;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .photo-file-input {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px dashed #B7B0A2;
+    border-radius: 10px;
+    background: #FAF8F5;
+    font-size: 0.84rem;
+    color: #1F2421;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+  }
+  .btn-terra {
+    background: #D96B43;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(217, 107, 67, 0.24);
+    transition: background-color 0.15s ease;
+  }
+  .btn-terra:hover {
+    background: #C45932;
+  }
+  .btn-stone {
+    background: #FFFFFF;
+    color: #1F2421;
+    border: 1px solid #E6E1D6;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-stone:hover {
+    background: #FAF8F5;
+    border-color: #1B4332;
+  }
+  .btn-danger-soft {
+    background: #FDF0EC;
+    color: #B44320;
+    border: 1px solid #F4C4B4;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .form-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field-group.full {
+    grid-column: 1 / -1;
+  }
+  .field-group label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #5C6660;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .field-group input,
+  .field-group select,
+  .field-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #E6E1D6;
+    border-radius: 10px;
+    background: #FAF8F5;
+    color: #1F2421;
+    font-size: 0.92rem;
+    font-family: inherit;
+    outline: none;
+  }
+  .field-group input:focus,
+  .field-group select:focus,
+  .field-group textarea:focus {
+    border-color: #1B4332;
+    background: #FFFFFF;
+  }
+  .field-group textarea {
+    min-height: 76px;
+    resize: vertical;
+  }
+  .google-status-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #FAF8F5;
+    border: 1px solid #E6E1D6;
+    margin-bottom: 16px;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .status-chip.connected {
+    background: #D8F3DC;
+    color: #1B4332;
+  }
+  .status-chip.unlinked {
+    background: #EFECE4;
+    color: #5C6660;
+  }
+  .pref-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 0.92rem;
+    color: #1F2421;
+    cursor: pointer;
+  }
+  .pref-check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #1B4332;
+  }
+  @media (max-width: 960px) {
+    .settings-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 600px) {
+    .form-grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-header">
+  <div>
+    <h1>Account &amp; Profile Settings</h1>
+    <p>Manage your passport photo, personal details, emergency contact, and security preferences.</p>
+  </div>
+  <a href="{% url 'profile' %}" class="btn-stone">View Medical Summary</a>
+</div>
+
+<div class="settings-grid">
+  <!-- Left Column: Passport Photo & Google Connection -->
+  <div>
+    <section class="settings-card">
+      <h2>Passport / Profile Photo</h2>
+      <div class="passport-wrap">
+        <div class="passport-frame" id="photoPreviewFrame">
+          {% if profile.photo_url %}
+            <img src="{{ profile.photo_url }}" alt="{{ profile.display_name }}" id="photoPreviewImg">
+          {% else %}
+            <div class="passport-initials" id="photoPreviewInitials">{{ profile.initials }}</div>
+          {% endif %}
+        </div>
+        <p class="passport-hint">
+          Recommended: clear passport-style portrait (JPG, PNG, or WEBP, max 5 MB).
+        </p>
+
+        <form method="post" action="{% url 'settings' %}" enctype="multipart/form-data" style="width:100%; display:flex; flex-direction:column; gap:10px;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="photo">
+          <input type="file" name="profile_photo" id="profilePhotoInput" class="photo-file-input" accept="image/*" required>
+          <div class="btn-row">
+            <button type="submit" class="btn-terra" style="flex:1;">Upload Photo</button>
+          </div>
+        </form>
+
+        {% if profile.profile_photo %}
+          <form method="post" action="{% url 'settings' %}" style="width:100%;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="photo">
+            <input type="hidden" name="remove_photo" value="1">
+            <button type="submit" class="btn-danger-soft" style="width:100%;">Remove Uploaded Photo</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <h2>Connected Accounts &amp; Sync</h2>
+      <div class="google-status-box">
+        <div>
+          <strong style="display:block; font-size:0.92rem; color:#1F2421;">Google OAuth Account</strong>
+          <span style="font-size:0.8rem; color:#5C6660;">
+            {% if profile.google_sub %}
+              Linked ({{ request.user.email }})
+            {% else %}
+              Not linked via Google Sign-In
+            {% endif %}
+          </span>
+        </div>
+        {% if profile.google_sub %}
+          <span class="status-chip connected">✓ Linked</span>
+        {% else %}
+          <span class="status-chip unlinked">Email Only</span>
+        {% endif %}
+      </div>
+
+      <form method="post" action="{% url 'settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preferences">
+        <label class="pref-check-row">
+          <input type="checkbox" name="google_calendar_connected" {% if profile.google_calendar_connected %}checked{% endif %}>
+          <span>Sync medicine reminders &amp; appointments to Google Calendar</span>
+        </label>
+        <div class="btn-row">
+          <button type="submit" class="btn-stone">Save Preferences</button>
+          <a href="{% url 'google_calendar_connect' %}" class="btn-stone">Authorize Google Calendar</a>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Right Column: Personal Details & Password -->
+  <div>
+    <section class="settings-card">
+      <h2>Personal &amp; Emergency Details</h2>
+      <form method="post" action="{% url 'settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="personal">
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label for="full_name">Full Name</label>
+            <input type="text" id="full_name" name="full_name" value="{{ profile.full_name }}" required>
+          </div>
+
+          <div class="field-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" value="{{ request.user.email }}" required>
+          </div>
+
+          <div class="field-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone" value="{{ profile.phone }}" placeholder="+91 98765 43210">
+          </div>
+
+          <div class="field-group">
+            <label for="date_of_birth">Date of Birth</label>
+            <input type="date" id="date_of_birth" name="date_of_birth" value="{{ profile.date_of_birth|date:'Y-m-d' }}">
+          </div>
+
+          <div class="field-group">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender">
+              {% for val, label in gender_choices %}
+                <option value="{{ val }}" {% if profile.gender == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="blood_group">Blood Group</label>
+            <select id="blood_group" name="blood_group">
+              {% for val, label in blood_group_choices %}
+                <option value="{{ val }}" {% if profile.blood_group == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field-group full">
+            <label for="address">Residential Address</label>
+            <textarea id="address" name="address" placeholder="Street, City, State, PIN">{{ profile.address }}</textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="emergency_contact_name">Emergency Contact Name</label>
+            <input type="text" id="emergency_contact_name" name="emergency_contact_name" value="{{ profile.emergency_contact_name }}" placeholder="e.g., Meera Menon">
+          </div>
+
+          <div class="field-group">
+            <label for="emergency_contact_phone">Emergency Contact Phone</label>
+            <input type="tel" id="emergency_contact_phone" name="emergency_contact_phone" value="{{ profile.emergency_contact_phone }}" placeholder="+91 98765 00000">
+          </div>
+
+          <div class="field-group full">
+            <label for="emergency_contact_relation">Relationship</label>
+            <input type="text" id="emergency_contact_relation" name="emergency_contact_relation" value="{{ profile.emergency_contact_relation }}" placeholder="e.g., Mother, Spouse, Sibling">
+          </div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <button type="submit" class="btn-terra">Save Personal Details</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="settings-card">
+      <h2>Account &amp; Security (Password)</h2>
+      <form method="post" action="{% url 'settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="change_password">
+
+        <div class="form-grid-2">
+          {% if has_usable_password %}
+            <div class="field-group full">
+              <label for="current_password">Current Password</label>
+              <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
+            </div>
+          {% else %}
+            <div class="field-group full">
+              <p style="font-size:0.86rem; color:#5C6660; background:#FAF8F5; padding:10px 12px; border-radius:10px; border:1px solid #E6E1D6;">
+                You signed up with Google. You can set a local password below if you also want to log in with email &amp; password.
+              </p>
+            </div>
+          {% endif %}
+
+          <div class="field-group">
+            <label for="new_password">New Password</label>
+            <input type="password" id="new_password" name="new_password" minlength="6" required autocomplete="new-password" placeholder="Min 6 characters">
+          </div>
+
+          <div class="field-group">
+            <label for="confirm_password">Confirm New Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" minlength="6" required autocomplete="new-password" placeholder="Repeat new password">
+          </div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <button type="submit" class="btn-terra">Update Password</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const input = document.getElementById("profilePhotoInput");
+  const frame = document.getElementById("photoPreviewFrame");
+  if (input && frame) {
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        frame.innerHTML = `<img src="${e.target.result}" alt="Preview">`;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+});
+</script>
+{% endblock %}

@@ -4,6 +4,7 @@ from urllib.parse import quote_plus
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.templatetags.static import static
 
 
 class UserProfile(models.Model):
@@ -60,6 +61,7 @@ class UserProfile(models.Model):
     sleep_score = models.PositiveIntegerField(null=True, blank=True)
 
     # ── Integrations ──────────────────────────────────────────────────────────
+    profile_photo = models.ImageField(upload_to="profile_photos/", null=True, blank=True)
     google_sub = models.CharField(max_length=64, blank=True, db_index=True)
     avatar_url = models.URLField(max_length=500, blank=True)
     google_calendar_connected = models.BooleanField(default=False)
@@ -90,6 +92,23 @@ class UserProfile(models.Model):
     def initials(self):
         parts = [p[0].upper() for p in self.display_name.split() if p]
         return "".join(parts[:2]) or "HM"
+
+    @property
+    def photo_url(self):
+        """Priority: 1) Uploaded passport photo, 2) Google avatar URL, 3) Gender-based default SVG."""
+        if self.profile_photo:
+            try:
+                return self.profile_photo.url
+            except ValueError:
+                pass
+        if self.avatar_url:
+            return self.avatar_url
+        gender_val = (self.gender or "").strip().lower()
+        if gender_val == "female":
+            return static("images/avatar_female.svg")
+        if gender_val == "male":
+            return static("images/avatar_male.svg")
+        return ""
 
     @property
     def age(self):
@@ -204,7 +223,7 @@ class Doctor(models.Model):
     experience = models.CharField(max_length=40, default="10 years")
     qualifications = models.CharField(max_length=150, default="MBBS, MD")
     bio = models.TextField(blank=True)
-    avatar = models.CharField(max_length=150, default="images/dr_smith.svg")
+    avatar = models.CharField(max_length=150, default="images/avatar_male.svg")
     featured = models.BooleanField(default=False)
 
     class Meta:
@@ -464,38 +483,7 @@ class HealthReport(models.Model):
         }
 
 
-class ChatMessage(models.Model):
-    """Persisted AI Health Bot conversation history per user."""
-
-    ROLE_ASSISTANT = "assistant"
-    ROLE_USER = "user"
-    ROLE_CHOICES = [
-        (ROLE_ASSISTANT, "Assistant"),
-        (ROLE_USER, "User"),
-    ]
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="chat_messages",
-    )
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    msg_type = models.CharField(max_length=40, default="text")
-    text = models.TextField(blank=True)
-    file_name = models.CharField(max_length=255, blank=True)
-    file_size = models.CharField(max_length=40, blank=True)
-    file_url = models.CharField(max_length=500, blank=True)
-    file_preview = models.CharField(max_length=255, blank=True)
-    payload_json = models.JSONField(default=dict)
-    time_label = models.CharField(max_length=30, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = "hm_chat_messages"
-        ordering = ["created_at", "id"]
-
-    def __str__(self):
-        return f"{self.user.email} [{self.role}:{self.msg_type}]"
+# ─────────────────────────────────────────────────────────────────────────────
 
 
 class Notification(models.Model):

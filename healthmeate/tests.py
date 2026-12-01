@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from .models import (
     Appointment,
-    ChatMessage,
     Doctor,
     HealthReport,
     MedicineSchedule,
@@ -188,33 +187,99 @@ class HealthMateAuthAndFlowTests(TestCase):
         )
         self.assertEqual(upload_resp.status_code, 200)
         self.assertContains(upload_resp, "vitamin_rx.png")
+        self.assertIn("pending_prescription_reminders", self.client.session)
+        self.assertFalse(MedicineSchedule.objects.filter(user=user, source="prescription").exists())
 
-        rx_msg = ChatMessage.objects.filter(user=user, msg_type="extracted_schedule").order_by("-id").first()
+        # Cancelling discards pending reminders without saving to DB
+        cancel_resp = self.client.post(reverse("cancel_prescription_reminders"), follow=True)
+        self.assertEqual(cancel_resp.status_code, 200)
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        self.assertFalse(MedicineSchedule.objects.filter(user=user, source="prescription").exists())
+
+        # Upload again to test edit + confirmation flow
+        fake_rx2 = SimpleUploadedFile("vitamin_rx2.png", b"fake-image-bytes", content_type="image/png")
+        self.client.post(
+            reverse("ai_bot"),
+            {"prompt": "Extract schedule", "prescription_file": fake_rx2},
+            follow=True,
+        )
+        history = self.client.session.get("bot_chat_history", [])
+        rx_msg = next(
+            (m for m in reversed(history) if m.get("msg_type") == "extracted_schedule"),
+            None,
+        )
         self.assertIsNotNone(rx_msg)
+        self.assertIn("pending_prescription_reminders", self.client.session)
 
         # Edit extracted prescription
         self.client.post(
             reverse("edit_prescription"),
             {
-                "message_id": rx_msg.id,
+                "message_id": rx_msg["id"],
                 "med_name": ["Calcium 500mg"],
                 "med_dose": ["Afternoon Dose"],
                 "med_time": ["01:00 PM"],
                 "med_instructions": ["1 Tab after lunch"],
             },
         )
-        rx_msg.refresh_from_db()
-        self.assertEqual(rx_msg.payload_json["items"][0]["name"], "Calcium 500mg")
+        updated_history = self.client.session.get("bot_chat_history", [])
+        updated_rx = next(
+            (m for m in updated_history if m.get("id") == rx_msg["id"]),
+            None,
+        )
+        self.assertIsNotNone(updated_rx)
+        self.assertEqual(updated_rx["payload_json"]["items"][0]["name"], "Calcium 500mg")
+        self.assertEqual(
+            self.client.session["pending_prescription_reminders"]["items"][0]["name"],
+            "Calcium 500mg",
+        )
 
-        # Sync to MedicineSchedule
+        # Confirm via typed "Yes" -> saves to MedicineSchedule + clears pending session + shows Connect Calendar link
         sync_resp = self.client.post(
-            reverse("sync_prescription_calendar"),
-            {"message_id": rx_msg.id},
+            reverse("ai_bot"),
+            {"prompt": "Yes"},
             follow=True,
         )
         self.assertEqual(sync_resp.status_code, 200)
-        self.assertContains(sync_resp, "Synced to Google Calendar")
-        self.assertTrue(MedicineSchedule.objects.filter(user=user, name="Calcium 500mg").exists())
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        self.assertContains(sync_resp, "Connect Google Calendar")
+        self.assertTrue(MedicineSchedule.objects.filter(user=user, name="Calcium 500mg", source="prescription").exists())
+
+        # Logout clears ephemeral bot chat history so next login starts fresh
+        self.client.get(reverse("logout_view"), follow=True)
+        self.assertNotIn("bot_chat_history", self.client.session)
+        self.assertNotIn("bot_started", self.client.session)
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        self.client.force_login(user)
+        fresh_bot = self.client.get(reverse("ai_bot"))
+        self.assertEqual(fresh_bot.status_code, 200)
+        self.assertNotContains(fresh_bot, "vitamin_rx.png")
+
+    def test_ai_bot_prescription_confirm_syncs_google_calendar(self):
+        from unittest.mock import MagicMock, patch
+
+        self._register_user()
+        user = User.objects.get(email="arjun@example.com")
+        profile = UserProfile.objects.get(user=user)
+        profile.google_calendar_connected = True
+        profile.google_access_token = "fake-token"
+        profile.save(update_fields=["google_calendar_connected", "google_access_token"])
+
+        fake_service = MagicMock()
+        fake_service.events.return_value.insert.return_value.execute.return_value = {"id": "gcal-evt-999"}
+
+        fake_rx = SimpleUploadedFile("antibiotic_rx.png", b"fake-image-bytes", content_type="image/png")
+        self.client.post(reverse("ai_bot"), {"prompt": "Extract", "prescription_file": fake_rx}, follow=True)
+        self.assertFalse(MedicineSchedule.objects.filter(user=user, source="prescription").exists())
+
+        with patch("healthmeate.services.google_calendar._get_calendar_service", return_value=fake_service):
+            resp = self.client.post(reverse("sync_prescription_calendar"), follow=True)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        synced_meds = MedicineSchedule.objects.filter(user=user, source="prescription", synced_to_calendar=True)
+        self.assertTrue(synced_meds.exists())
+        self.assertTrue(all(m.google_event_id == "gcal-evt-999" for m in synced_meds))
 
     def test_workout_toggle_updates_weekly_log_and_pdfs(self):
         self._register_user()

@@ -459,6 +459,57 @@
   cursor: pointer;
 }
 
+.btn-cancel-rx {
+  background: #FFF5F5;
+  color: #B42318;
+  border: 1px solid #F5C2C0;
+  border-radius: 9px;
+  padding: 9px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-cancel-rx:hover {
+  background: #FFE4E4;
+}
+
+.rx-unclear-flag {
+  margin-top: 3px;
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  color: #9A5B00 !important;
+  background: #FFF6E5;
+  border: 1px solid #F6D59B;
+  border-radius: 7px;
+  padding: 4px 8px !important;
+  display: inline-block;
+}
+
+.rx-status-pill {
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.rx-status-confirmed {
+  background: #E8F5E9;
+  color: #1B4332;
+  border: 1px solid #B7E4C7;
+}
+
+.rx-status-cancelled {
+  background: #F4F4F5;
+  color: #52525B;
+  border: 1px solid #E4E4E7;
+}
+
+.rx-connect-bar {
+  margin-top: 8px;
+}
+
 .btn-sync-cal:hover {
   background: #C45932;
 }

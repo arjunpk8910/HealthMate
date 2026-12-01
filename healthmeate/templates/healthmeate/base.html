@@ -67,6 +67,16 @@
           </svg>
           <span>Reports</span>
         </a>
+
+        {% if request.user.is_staff or request.user.is_superuser %}
+          <a href="{% url 'admin_panel' %}" class="nav-link {% if active_page == 'admin_panel' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L4 5v6c0 5.25 3.4 10.1 8 11.5 4.6-1.4 8-6.25 8-11.5V5l-8-3z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+            <span>Admin Panel</span>
+          </a>
+        {% endif %}
       </nav>
 
       <div class="sidebar-bottom">
@@ -153,8 +163,8 @@
 
           <div class="popover-wrap">
             <button type="button" class="profile-btn" id="profileToggle" aria-label="User menu">
-              {% if user_profile.avatar_url %}
-                <img src="{{ user_profile.avatar_url }}" alt="{{ user_display_name }}" class="profile-avatar" referrerpolicy="no-referrer">
+              {% if user_avatar_url %}
+                <img src="{{ user_avatar_url }}" alt="{{ user_display_name }}" class="profile-avatar" referrerpolicy="no-referrer">
               {% else %}
                 <span class="profile-initials-avatar">{{ user_initials|default:"HM" }}</span>
               {% endif %}
@@ -166,7 +176,10 @@
               <div class="dropdown-title">{{ user_display_name|default:"Member" }} • HealthMate</div>
               <a href="{% url 'dashboard' %}" class="dropdown-link">Health Dashboard</a>
               <a href="{% url 'dr_booking' %}" class="dropdown-link">My Appointments</a>
-              <a href="{% url 'reports' %}" class="dropdown-link">Lab Reports (PDF)</a>
+              <a href="{% url 'settings' %}" class="dropdown-link">Settings</a>
+              {% if request.user.is_staff or request.user.is_superuser %}
+                <a href="{% url 'admin_panel' %}" class="dropdown-link" style="color:#1B4332; font-weight:700;">Admin Panel</a>
+              {% endif %}
               <a href="{% url 'logout_view' %}" class="dropdown-link danger">Logout</a>
             </div>
           </div>

@@ -2,7 +2,6 @@ from django.contrib import admin
 
 from .models import (
     Appointment,
-    ChatMessage,
     Doctor,
     HealthReport,
     MedicineSchedule,
@@ -52,12 +51,6 @@ class WeeklyActivityLogAdmin(admin.ModelAdmin):
 class HealthReportAdmin(admin.ModelAdmin):
     list_display = ("name", "user", "report_date", "provider", "status")
     list_filter = ("status",)
-
-
-@admin.register(ChatMessage)
-class ChatMessageAdmin(admin.ModelAdmin):
-    list_display = ("user", "role", "msg_type", "time_label", "created_at")
-    list_filter = ("role", "msg_type")
 
 
 @admin.register(Notification)

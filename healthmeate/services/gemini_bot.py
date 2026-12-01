@@ -8,7 +8,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from ..models import Appointment, ChatMessage, Doctor, HealthReport, MedicineSchedule, Notification
+from ..models import Appointment, Doctor, HealthReport, MedicineSchedule, Notification
+from .google_calendar import sync_appointment_event, sync_medicine_event
 from .health_data import compute_weekly_stats
 
 
@@ -94,22 +95,23 @@ def _format_symptom_guidance(symptoms_text: str, duration_text: str, user=None) 
     )
 
 
-def _recent_conversation_snippet(user, limit: int = 6) -> str:
-    if not user or not user.is_authenticated:
+def _recent_conversation_snippet(chat_history: list | None = None, limit: int = 6) -> str:
+    if not chat_history:
         return ""
-    recent = list(
-        ChatMessage.objects.filter(user=user, msg_type="text")
-        .order_by("-id")[:limit]
-    )
-    recent.reverse()
+    text_msgs = [m for m in chat_history if m.get("msg_type") == "text"][-limit:]
     lines = []
-    for msg in recent:
-        speaker = "User" if msg.role == ChatMessage.ROLE_USER else "Assistant"
-        lines.append(f"{speaker}: {msg.text}")
+    for msg in text_msgs:
+        speaker = "User" if msg.get("role") == "user" else "Assistant"
+        lines.append(f"{speaker}: {msg.get('text', '')}")
     return "\n".join(lines)
 
 
-def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> tuple[str, dict]:
+def generate_health_reply(
+    prompt: str,
+    user=None,
+    state: dict | None = None,
+    chat_history: list | None = None,
+) -> tuple[str, dict]:
     """
     Structured, stateful healthcare assistant.
     Returns (reply_text, updated_state) so multi-turn flows stay logical and never repeat blindly.
@@ -132,7 +134,7 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
         med_name = med_match.group(1).strip()
         time_label = (med_match.group(2) or "08:00 AM").strip().upper()
         if med_name:
-            MedicineSchedule.objects.create(
+            med = MedicineSchedule.objects.create(
                 user=user,
                 name=med_name[:150],
                 dose="Chat Reminder",
@@ -144,14 +146,16 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
                 source="ai_bot",
                 sort_order=MedicineSchedule.objects.filter(user=user).count() + 1,
             )
+            synced = sync_medicine_event(user, med)
             Notification.objects.create(
                 user=user,
                 title="Medicine Reminder Added",
                 message=f"{med_name} scheduled for {time_label}",
                 category="medicine",
             )
+            cal_note = " and synced to your personal Google Calendar with native notifications" if synced else ""
             return (
-                f"Done! I've added **{med_name}** at **{time_label}** to your Medicine Schedule in HealthMate. "
+                f"Done! I've added **{med_name}** at **{time_label}** to your Medicine Schedule{cal_note}. "
                 "You can view or check it off on your Dashboard.",
                 {"topic": None, "step": 0, "data": {}},
             )
@@ -189,6 +193,7 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
                     )
                     appt.meeting_id = f"HM-{doctor.location[:5].upper()}-{1000 + appt.id}"
                     appt.save(update_fields=["meeting_id"])
+                    sync_appointment_event(user, appt)
                     Notification.objects.create(
                         user=user,
                         title="Appointment Confirmed",
@@ -207,6 +212,44 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
             )
 
     # ── 1. Handle explicit quick-action selections (resetting prior topic cleanly) ──
+    if lowered in (
+        "upcoming reminders & schedule",
+        "upcoming reminders and schedule",
+        "upcoming reminders",
+        "reminders",
+        "schedule",
+    ):
+        meds = list(MedicineSchedule.objects.filter(user=user)) if user and user.is_authenticated else []
+        appt = (
+            Appointment.objects.filter(user=user, status=Appointment.STATUS_SCHEDULED)
+            .select_related("doctor")
+            .first()
+            if user and user.is_authenticated
+            else None
+        )
+        lines = []
+        if meds:
+            pending = [m for m in meds if not m.taken]
+            taken = [m for m in meds if m.taken]
+            lines.append(f"**Today's Medicine Reminders ({len(pending)} pending, {len(taken)} taken):**")
+            for m in meds[:8]:
+                cal_tag = " • Calendar Synced" if m.synced_to_calendar else ""
+                lines.append(f"• **{m.name}** ({m.dose}) at **{m.time_label}** — {m.status}{cal_tag}")
+        else:
+            lines.append("**Today's Medicine Reminders:** No medicines scheduled yet.")
+
+        if appt:
+            lines.append(
+                f"\n**Upcoming Appointment:** {appt.doctor.name} ({appt.doctor.specialty}) on "
+                f"**{appt.date_display} at {appt.time_label if hasattr(appt, 'time_label') else appt.time_display}** ({appt.visit_type})"
+            )
+
+        lines.append(
+            "\nYou can type **\"add medicine Vitamin D at 09:00 AM\"** to add a new alarm right here, "
+            "or click **Upload Prescription (Auto-Set Alarms)** below."
+        )
+        return "\n".join(lines), {"topic": "reminders", "step": 1, "data": {}}
+
     if lowered in ("check symptoms & wellness", "check symptoms and wellness", "symptoms"):
         new_state = {"topic": "symptoms", "step": 1, "data": {}}
         return (
@@ -235,7 +278,7 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
                 "Would you like to **book another specialist**, **reschedule**, or **cancel** this appointment?",
                 new_state,
             )
-        doctors = list(Doctor.objects.filter(available=True)[:4])
+        doctors = list(Doctor.objects.filter(status=Doctor.STATUS_AVAILABLE)[:4])
         doc_lines = "\n".join(
             f"• **{d.name}** — {d.specialty} (₹{d.fee_inr}, {d.location})" for d in doctors
         ) or "• **Dr. Smith** — General Physician (₹500)"
@@ -320,7 +363,7 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
                 )
         if any(w in lowered for w in ("reschedule", "book", "new", "another", "yes", "cardio", "general", "derma", "neuro", "ortho")):
             matching_docs = list(
-                Doctor.objects.filter(available=True).filter(
+                Doctor.objects.filter(status=Doctor.STATUS_AVAILABLE).filter(
                     Q_match := (
                         __import__("django.db.models", fromlist=["Q"]).Q(specialty__icontains=clean_prompt)
                         | __import__("django.db.models", fromlist=["Q"]).Q(name__icontains=clean_prompt)
@@ -373,7 +416,7 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
             from google import genai
 
             context_summary = _build_user_health_context(user)
-            history_snippet = _recent_conversation_snippet(user, limit=6)
+            history_snippet = _recent_conversation_snippet(chat_history, limit=6)
             client = genai.Client(api_key=api_key)
             resp = client.models.generate_content(
                 model="gemini-2.5-flash",
@@ -473,6 +516,68 @@ def generate_health_reply(prompt: str, user=None, state: dict | None = None) -> 
     )
 
 
+def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
+    """Normalize extracted prescription entries into individual reminder slots with duration & unclear flags."""
+    today = timezone.localdate()
+    items = []
+    for entry in raw_entries[:8]:
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("name", "")).strip()
+        if not name:
+            continue
+
+        dosage = str(entry.get("dosage") or entry.get("dose") or "Daily Dose").strip()
+        frequency = str(entry.get("frequency") or "").strip()
+        instructions = str(entry.get("instructions") or "As prescribed").strip()
+        unclear = bool(entry.get("unclear", False))
+        unclear_note = str(entry.get("unclear_note") or "").strip()
+
+        raw_days = entry.get("duration_days")
+        try:
+            duration_days = int(raw_days) if raw_days is not None and str(raw_days).strip() != "" else 7
+        except (TypeError, ValueError):
+            duration_days = 7
+        duration_days = max(1, min(90, duration_days))
+
+        start_date_str = str(entry.get("start_date") or today.isoformat()).strip()
+        end_date_str = str(
+            entry.get("end_date")
+            or (today + timezone.timedelta(days=duration_days - 1)).isoformat()
+        ).strip()
+
+        raw_slots = entry.get("timing_slots")
+        if isinstance(raw_slots, list) and raw_slots:
+            slots = [str(s).strip() for s in raw_slots if str(s).strip()]
+        else:
+            single_time = str(entry.get("time_label") or "08:00 AM").strip()
+            slots = [s.strip() for s in re.split(r"[,;/]+", single_time) if s.strip()] or ["08:00 AM"]
+
+        slot_names = {0: "Morning", 1: "Afternoon", 2: "Night"}
+        for idx, slot in enumerate(slots[:4]):
+            slot_label = f"{slot_names.get(idx, f'Dose {idx + 1}')} • {dosage}" if len(slots) > 1 else dosage
+            dur_note = f"{duration_days} day{'s' if duration_days != 1 else ''}"
+            freq_part = f"{frequency} • " if frequency else ""
+            details = f"{dosage} • {freq_part}{instructions} • {slot} ({dur_note})"
+            items.append(
+                {
+                    "name": name,
+                    "dose": slot_label[:80],
+                    "dosage": dosage[:80],
+                    "time_label": slot[:30],
+                    "frequency": frequency[:80],
+                    "duration_days": duration_days,
+                    "start_date": start_date_str,
+                    "end_date": end_date_str,
+                    "instructions": instructions[:200],
+                    "unclear": unclear,
+                    "unclear_note": unclear_note[:160],
+                    "details": details,
+                }
+            )
+    return items
+
+
 def extract_prescription_items(file_path: Path, filename: str, prompt: str = ""):
     """Extract structured medicine reminders using Gemini Vision when available, with smart local fallback."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -484,37 +589,28 @@ def extract_prescription_items(file_path: Path, filename: str, prompt: str = "")
             client = genai.Client(api_key=api_key)
             if file_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
                 img = Image.open(file_path)
+                vision_prompt = (
+                    "You are a medical prescription parser. Carefully read this prescription image and extract every "
+                    "medicine as a JSON array of objects with these exact keys:\n"
+                    "- name: string (medicine name)\n"
+                    "- dosage: string (strength or amount, e.g. '500mg', '1 tablet')\n"
+                    "- frequency: string (e.g. 'Twice daily', 'Once at night')\n"
+                    "- timing_slots: array of strings in 12h format (e.g. ['08:00 AM', '08:00 PM']; infer Morning='08:00 AM', Afternoon='02:00 PM', Night='08:00 PM')\n"
+                    "- duration_days: integer (number of days, default 7 if unspecified)\n"
+                    "- instructions: string (e.g. 'After food', 'Before breakfast')\n"
+                    "- unclear: boolean (true if any field on the image was blurry, handwritten/illegible, or inferred)\n"
+                    "- unclear_note: string (explain what to double-check if unclear is true, else '')\n"
+                    "Return ONLY valid JSON."
+                )
                 resp = client.models.generate_content(
                     model="gemini-2.5-flash",
-                    contents=[
-                        (
-                            "Extract medicines from this prescription as JSON array of objects with keys: "
-                            "name, dose, time_label (e.g. '08:00 AM'), instructions. Return ONLY valid JSON."
-                        ),
-                        img,
-                    ],
+                    contents=[vision_prompt, img],
                 )
                 raw = (getattr(resp, "text", "") or "").strip()
                 raw = raw.strip("`").replace("json\n", "", 1).strip()
                 parsed = json.loads(raw)
                 if isinstance(parsed, list) and parsed:
-                    items = []
-                    for entry in parsed[:6]:
-                        name = str(entry.get("name", "")).strip()
-                        if not name:
-                            continue
-                        dose = str(entry.get("dose", "Daily Dose")).strip()
-                        time_label = str(entry.get("time_label", "08:00 AM")).strip()
-                        instructions = str(entry.get("instructions", "As prescribed")).strip()
-                        items.append(
-                            {
-                                "name": name,
-                                "dose": dose,
-                                "time_label": time_label,
-                                "instructions": instructions,
-                                "details": f"{instructions} • {time_label}",
-                            }
-                        )
+                    items = _normalize_prescription_entries(parsed)
                     if items:
                         return items
         except Exception:
@@ -522,36 +618,52 @@ def extract_prescription_items(file_path: Path, filename: str, prompt: str = "")
 
     lowered = f"{filename} {prompt}".lower()
     if "vitamin" in lowered or "d3" in lowered:
-        return [
+        return _normalize_prescription_entries(
+            [
+                {
+                    "name": "Vitamin D3 1000 IU",
+                    "dosage": "1 Softgel",
+                    "frequency": "Once daily",
+                    "timing_slots": ["09:00 AM"],
+                    "duration_days": 30,
+                    "instructions": "1 Softgel after breakfast",
+                    "unclear": False,
+                    "unclear_note": "",
+                },
+                {
+                    "name": "Omega-3 Fish Oil",
+                    "dosage": "1 Capsule",
+                    "frequency": "Once at night",
+                    "timing_slots": ["09:00 PM"],
+                    "duration_days": 30,
+                    "instructions": "1 Cap after dinner",
+                    "unclear": False,
+                    "unclear_note": "",
+                },
+            ]
+        )
+
+    return _normalize_prescription_entries(
+        [
             {
-                "name": "Vitamin D3 1000 IU",
-                "dose": "Morning Dose",
-                "time_label": "09:00 AM",
-                "instructions": "1 Softgel after breakfast (30 days)",
-                "details": "1 Softgel after breakfast • 09:00 AM (30 days)",
+                "name": "Paracetamol 500mg",
+                "dosage": "500mg (1 Tab)",
+                "frequency": "Twice daily",
+                "timing_slots": ["08:00 AM", "08:00 PM"],
+                "duration_days": 5,
+                "instructions": "1 Tab after food",
+                "unclear": False,
+                "unclear_note": "",
             },
             {
-                "name": "Omega-3 Fish Oil",
-                "dose": "Night Dose",
-                "time_label": "09:00 PM",
-                "instructions": "1 Cap after dinner (30 days)",
-                "details": "1 Cap after dinner • 09:00 PM (30 days)",
+                "name": "Amoxicillin 250mg",
+                "dosage": "250mg (1 Cap)",
+                "frequency": "Afternoon",
+                "timing_slots": ["02:00 PM"],
+                "duration_days": 7,
+                "instructions": "1 Cap before food",
+                "unclear": False,
+                "unclear_note": "",
             },
         ]
-
-    return [
-        {
-            "name": "Paracetamol 500mg",
-            "dose": "Morning Dose",
-            "time_label": "08:00 AM",
-            "instructions": "1 Tab after food (5 days)",
-            "details": "1 Tab after food • 08:00 AM, 08:00 PM (5 days)",
-        },
-        {
-            "name": "Amoxicillin 250mg",
-            "dose": "Afternoon Dose",
-            "time_label": "02:00 PM",
-            "instructions": "1 Cap before food (7 days)",
-            "details": "1 Cap before food • 08:00 AM, 02:00 PM, 08:00 PM (7 days)",
-        },
-    ]
+    )

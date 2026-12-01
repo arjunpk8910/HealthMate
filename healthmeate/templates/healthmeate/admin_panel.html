@@ -1,0 +1,530 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+
+{% block title %}Admin Panel — HealthMate{% endblock %}
+
+{% block extra_css %}
+<style>
+  .admin-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .admin-header h1 {
+    font-size: 1.85rem;
+    font-weight: 700;
+    color: #1F2421;
+    letter-spacing: -0.02em;
+  }
+  .admin-header p {
+    font-size: 0.94rem;
+    color: #5C6660;
+    margin-top: 2px;
+  }
+  .admin-actions-top {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-admin-outline {
+    background: #FFFFFF;
+    color: #1F2421;
+    border: 1px solid #E6E1D6;
+    border-radius: 10px;
+    padding: 9px 15px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn-admin-outline:hover {
+    background: #FAF8F5;
+    border-color: #1B4332;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: #FFFFFF;
+    border: 1px solid #E6E1D6;
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 5px 16px rgba(31, 36, 33, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .kpi-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #5C6660;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .kpi-value {
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: #1F2421;
+    line-height: 1.1;
+  }
+  .kpi-sub {
+    font-size: 0.78rem;
+    color: #5C6660;
+  }
+  .kpi-card.highlight {
+    border-color: #B7E4C7;
+    background: #F4FBF6;
+  }
+
+  /* Toolbar: Filter Tabs + Search */
+  .admin-toolbar {
+    background: #FFFFFF;
+    border: 1px solid #E6E1D6;
+    border-radius: 16px;
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .filter-tab {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid #E6E1D6;
+    background: #FAF8F5;
+    color: #1F2421;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .filter-tab:hover {
+    border-color: #1B4332;
+  }
+  .filter-tab.active {
+    background: #1B4332;
+    border-color: #1B4332;
+    color: #FFFFFF;
+  }
+  .admin-search-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: 1;
+    max-width: 340px;
+    min-width: 220px;
+  }
+  .admin-search-form input {
+    flex: 1;
+    padding: 8px 14px;
+    border: 1px solid #E6E1D6;
+    border-radius: 999px;
+    background: #FAF8F5;
+    font-size: 0.88rem;
+    color: #1F2421;
+    outline: none;
+  }
+  .admin-search-form input:focus {
+    border-color: #1B4332;
+    background: #FFFFFF;
+  }
+  .btn-terra-sm {
+    background: #D96B43;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-terra-sm:hover {
+    background: #C45932;
+  }
+
+  /* Users Table */
+  .users-card {
+    background: #FFFFFF;
+    border: 1px solid #E6E1D6;
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
+  }
+  .users-table-wrap {
+    overflow-x: auto;
+  }
+  .users-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 960px;
+  }
+  .users-table th {
+    text-align: left;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #5C6660;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 10px 10px 12px;
+    border-bottom: 1.5px solid #EFECE4;
+  }
+  .users-table td {
+    padding: 13px 10px;
+    border-bottom: 1px solid #EFECE4;
+    font-size: 0.86rem;
+    color: #1F2421;
+    vertical-align: middle;
+  }
+  .users-table tr:last-child td {
+    border-bottom: none;
+  }
+  .user-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .user-mini-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid #E6E1D6;
+    flex-shrink: 0;
+  }
+  .user-mini-initials {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #1B4332;
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-google {
+    background: #D8F3DC;
+    color: #1B4332;
+  }
+  .badge-email {
+    background: #EFECE4;
+    color: #5C6660;
+  }
+  .badge-synced {
+    background: #D8F3DC;
+    color: #1B4332;
+  }
+  .badge-unsynced {
+    background: #FAF8F5;
+    color: #5C6660;
+    border: 1px solid #E6E1D6;
+  }
+  .badge-active {
+    background: #D8F3DC;
+    color: #1B4332;
+  }
+  .badge-inactive {
+    background: #FDF0EC;
+    color: #B44320;
+  }
+  .activity-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 0.76rem;
+    color: #5C6660;
+  }
+  .activity-chips span {
+    background: #FAF8F5;
+    border: 1px solid #E6E1D6;
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .row-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .btn-xs {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid #E6E1D6;
+    background: #FFFFFF;
+    color: #1F2421;
+  }
+  .btn-xs:hover {
+    background: #FAF8F5;
+    border-color: #1B4332;
+  }
+  .btn-xs.danger {
+    background: #FDF0EC;
+    color: #B44320;
+    border-color: #F4C4B4;
+  }
+
+  @media (max-width: 1200px) {
+    .kpi-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 720px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+  <div>
+    <h1>HealthMate Admin Panel</h1>
+    <p>Live user directory, Google OAuth &amp; Calendar sync status, and activity overview from MySQL.</p>
+  </div>
+  <div class="admin-actions-top">
+    <a href="/admin/" class="btn-admin-outline" target="_blank" rel="noopener">Django Admin (/admin/)</a>
+    <a href="{% url 'dashboard' %}" class="btn-admin-outline">My Health Dashboard</a>
+  </div>
+</div>
+
+<!-- Summary KPI Cards -->
+<section class="kpi-grid">
+  <div class="kpi-card highlight">
+    <span class="kpi-label">Total Users</span>
+    <span class="kpi-value">{{ total_users }}</span>
+    <span class="kpi-sub">Registered accounts</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active / Working</span>
+    <span class="kpi-value">{{ active_users }}</span>
+    <span class="kpi-sub">{{ working_users }} with recorded activity</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Google-Connected</span>
+    <span class="kpi-value">{{ google_users }}</span>
+    <span class="kpi-sub">OAuth / Gmail linked</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Non-Google Users</span>
+    <span class="kpi-value">{{ non_google_users }}</span>
+    <span class="kpi-sub">Email &amp; password only</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Calendar Synced</span>
+    <span class="kpi-value">{{ calendar_synced_users }}</span>
+    <span class="kpi-sub">Active Google Calendar sync</span>
+  </div>
+</section>
+
+<!-- Filter Tabs & Search -->
+<div class="admin-toolbar">
+  <div class="filter-tabs">
+    <a href="?filter=all{% if search_q %}&amp;q={{ search_q|urlencode }}{% endif %}" class="filter-tab {% if active_filter == 'all' %}active{% endif %}">All Users</a>
+    <a href="?filter=google{% if search_q %}&amp;q={{ search_q|urlencode }}{% endif %}" class="filter-tab {% if active_filter == 'google' %}active{% endif %}">Google Linked</a>
+    <a href="?filter=non_google{% if search_q %}&amp;q={{ search_q|urlencode }}{% endif %}" class="filter-tab {% if active_filter == 'non_google' %}active{% endif %}">Not Google Linked</a>
+    <a href="?filter=active{% if search_q %}&amp;q={{ search_q|urlencode }}{% endif %}" class="filter-tab {% if active_filter == 'active' %}active{% endif %}">Active Users</a>
+    <a href="?filter=calendar{% if search_q %}&amp;q={{ search_q|urlencode }}{% endif %}" class="filter-tab {% if active_filter == 'calendar' %}active{% endif %}">Calendar Synced</a>
+  </div>
+
+  <form method="get" action="{% url 'admin_panel' %}" class="admin-search-form">
+    <input type="hidden" name="filter" value="{{ active_filter }}">
+    <input type="text" name="q" value="{{ search_q }}" placeholder="Search by name or email...">
+    <button type="submit" class="btn-terra-sm">Search</button>
+  </form>
+</div>
+
+<!-- Users Table -->
+<section class="users-card">
+  <div class="users-table-wrap">
+    <table class="users-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>User</th>
+          <th>Account &amp; Calendar</th>
+          <th>Status</th>
+          <th>Profile Details</th>
+          <th>Activity</th>
+          <th>Joined / Last Login</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in user_rows %}
+          <tr>
+            <td>#{{ row.user.id }}</td>
+            <td>
+              <div class="user-cell">
+                {% if row.avatar_url %}
+                  <img src="{{ row.avatar_url }}" alt="{{ row.full_name }}" class="user-mini-avatar" referrerpolicy="no-referrer">
+                {% else %}
+                  <span class="user-mini-initials">{{ row.initials }}</span>
+                {% endif %}
+                <div>
+                  <strong style="display:block; color:#1F2421;">{{ row.full_name }}</strong>
+                  <span style="font-size:0.78rem; color:#5C6660;">{{ row.user.email|default:row.user.username }}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
+                {% if row.is_google %}
+                  <span class="badge badge-google">Google OAuth</span>
+                {% else %}
+                  <span class="badge badge-email">Email/Password</span>
+                {% endif %}
+                {% if row.cal_synced %}
+                  <span class="badge badge-synced">Calendar: Synced</span>
+                {% else %}
+                  <span class="badge badge-unsynced">Calendar: Not Synced</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              {% if row.user.is_active %}
+                <span class="badge badge-active">Active</span>
+              {% else %}
+                <span class="badge badge-inactive">Inactive</span>
+              {% endif %}
+            </td>
+            <td style="font-size:0.8rem; color:#5C6660;">
+              <div>Phone: {{ row.phone|default:"—" }}</div>
+              <div>Gender: {{ row.gender|default:"—" }} • Blood: {{ row.blood_group|default:"—" }}</div>
+            </td>
+            <td>
+              <div class="activity-chips">
+                <span title="Prescriptions">Rx: {{ row.rx_count }}</span>
+                <span title="Medicine Reminders">Meds: {{ row.med_count }}</span>
+                <span title="Appointments">Appts: {{ row.appt_count }}</span>
+                <span title="Health Reports">Reports: {{ row.report_count }}</span>
+              </div>
+            </td>
+            <td style="font-size:0.79rem; color:#5C6660;">
+              <div>Joined: {{ row.user.date_joined|date:"d M Y" }}</div>
+              <div>Login: {% if row.user.last_login %}{{ row.user.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</div>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="btn-xs js-inspect-user"
+                  data-name="{{ row.full_name }}"
+                  data-email="{{ row.user.email|default:row.user.username }}"
+                  data-account="{% if row.is_google %}Google OAuth{% else %}Email/Password{% endif %}"
+                  data-calendar="{% if row.cal_synced %}Synced{% else %}Not Synced{% endif %}"
+                  data-status="{% if row.user.is_active %}Active{% else %}Inactive{% endif %}"
+                  data-phone="{{ row.phone|default:'Not set' }}"
+                  data-gender="{{ row.gender|default:'Not set' }}"
+                  data-blood="{{ row.blood_group|default:'Not set' }}"
+                  data-dob="{{ row.dob }}"
+                  data-activity="Prescriptions: {{ row.rx_count }}, Medicines: {{ row.med_count }}, Appointments: {{ row.appt_count }}, Reports: {{ row.report_count }}"
+                >
+                  Inspect
+                </button>
+                {% if row.user.id != request.user.id %}
+                  <form method="post" action="{% url 'admin_toggle_user_active' %}" style="margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ row.user.id }}">
+                    <input type="hidden" name="filter" value="{{ active_filter }}">
+                    <input type="hidden" name="q" value="{{ search_q }}">
+                    <button type="submit" class="btn-xs {% if row.user.is_active %}danger{% endif %}">
+                      {% if row.user.is_active %}Deactivate{% else %}Activate{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="8" style="text-align:center; padding:28px; color:#5C6660;">
+              No users match the selected filter or search query.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- User Inspect Modal -->
+<div class="modal-backdrop" id="inspectUserModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="inspectName">User Details</h3>
+      <button type="button" class="modal-close" id="closeInspectModal">&times;</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:#1F2421;">
+      <p><strong>Email:</strong> <span id="inspectEmail"></span></p>
+      <p><strong>Account Type:</strong> <span id="inspectAccount"></span></p>
+      <p><strong>Google Calendar:</strong> <span id="inspectCalendar"></span></p>
+      <p><strong>Status:</strong> <span id="inspectStatus"></span></p>
+      <p><strong>Phone:</strong> <span id="inspectPhone"></span></p>
+      <p><strong>Gender:</strong> <span id="inspectGender"></span> • <strong>Blood Group:</strong> <span id="inspectBlood"></span></p>
+      <p><strong>Date of Birth:</strong> <span id="inspectDob"></span></p>
+      <p><strong>Activity Summary:</strong> <span id="inspectActivity"></span></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("inspectUserModal");
+  const closeBtn = document.getElementById("closeInspectModal");
+
+  document.querySelectorAll(".js-inspect-user").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("inspectName").textContent = btn.dataset.name;
+      document.getElementById("inspectEmail").textContent = btn.dataset.email;
+      document.getElementById("inspectAccount").textContent = btn.dataset.account;
+      document.getElementById("inspectCalendar").textContent = btn.dataset.calendar;
+      document.getElementById("inspectStatus").textContent = btn.dataset.status;
+      document.getElementById("inspectPhone").textContent = btn.dataset.phone;
+      document.getElementById("inspectGender").textContent = btn.dataset.gender;
+      document.getElementById("inspectBlood").textContent = btn.dataset.blood;
+      document.getElementById("inspectDob").textContent = btn.dataset.dob;
+      document.getElementById("inspectActivity").textContent = btn.dataset.activity;
+      modal.classList.add("open");
+    });
+  });
+
+  if (closeBtn && modal) {
+    closeBtn.addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+  }
+});
+</script>
+{% endblock %}

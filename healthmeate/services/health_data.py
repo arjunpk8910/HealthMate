@@ -6,7 +6,6 @@ from django.utils import timezone
 
 from ..models import (
     Appointment,
-    ChatMessage,
     Doctor,
     HealthReport,
     MedicineSchedule,
@@ -31,7 +30,7 @@ DOCTORS_SEED = [
         "experience": "12 years",
         "qualifications": "MBBS, MD (General Medicine)",
         "bio": "Experienced general physician specializing in preventive care, fever management, chronic lifestyle disorders, and tele-consultations.",
-        "avatar": "images/dr_smith.svg",
+        "avatar": "images/avatar_male.svg",
         "featured": True,
     },
     {
@@ -48,7 +47,7 @@ DOCTORS_SEED = [
         "experience": "10 years",
         "qualifications": "MBBS, MD, DM (Cardiology)",
         "bio": "Senior consultant cardiologist focused on hypertension, lipid disorders, ECG evaluation, and preventive heart health.",
-        "avatar": "images/dr_priya.svg",
+        "avatar": "images/avatar_female.svg",
         "featured": True,
     },
     {
@@ -65,7 +64,7 @@ DOCTORS_SEED = [
         "experience": "8 years",
         "qualifications": "MBBS, MD (Dermatology)",
         "bio": "Clinical dermatologist offering personalized skin, hair, and allergy treatments with evidence-based care.",
-        "avatar": "images/dr_rahul.svg",
+        "avatar": "images/avatar_male.svg",
         "featured": True,
     },
     {
@@ -82,7 +81,7 @@ DOCTORS_SEED = [
         "experience": "9 years",
         "qualifications": "MBBS, MD (Pediatrics)",
         "bio": "Dedicated child specialist covering immunization, growth tracking, nutrition, and pediatric respiratory care.",
-        "avatar": "images/dr_ananya.svg",
+        "avatar": "images/avatar_female.svg",
         "featured": False,
     },
     {
@@ -99,7 +98,7 @@ DOCTORS_SEED = [
         "experience": "14 years",
         "qualifications": "MBBS, DM (Neurology)",
         "bio": "Neurologist treating migraines, sleep disorders, nerve pain, and preventive cerebrovascular wellness.",
-        "avatar": "images/dr_vikram.svg",
+        "avatar": "images/avatar_male.svg",
         "featured": False,
     },
     {
@@ -116,7 +115,7 @@ DOCTORS_SEED = [
         "experience": "11 years",
         "qualifications": "MBBS, MS (Orthopedics)",
         "bio": "Sports injury and joint specialist helping patients recover mobility through targeted physiotherapy and orthopedic care.",
-        "avatar": "images/dr_smith.svg",
+        "avatar": "images/avatar_male.svg",
         "featured": False,
     },
     {
@@ -133,7 +132,7 @@ DOCTORS_SEED = [
         "experience": "13 years",
         "qualifications": "MBBS, MS (OBG)",
         "bio": "Women's health specialist focused on preventive screenings, prenatal wellness, and hormonal balance.",
-        "avatar": "images/dr_priya.svg",
+        "avatar": "images/avatar_female.svg",
         "featured": False,
     },
 ]
@@ -152,30 +151,35 @@ DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def ensure_doctors_seeded():
-    """Populate the Doctor table in MySQL idempotently if empty."""
-    if Doctor.objects.exists():
+    """Populate the Doctor table in MySQL idempotently and keep avatar paths current."""
+    if not Doctor.objects.exists():
+        for item in DOCTORS_SEED:
+            Doctor.objects.get_or_create(slug=item["slug"], defaults=item)
         return
-    for item in DOCTORS_SEED:
-        Doctor.objects.get_or_create(slug=item["slug"], defaults=item)
+
+    avatar_map = {item["slug"]: item["avatar"] for item in DOCTORS_SEED}
+    for doc in Doctor.objects.filter(avatar__contains="dr_"):
+        doc.avatar = avatar_map.get(doc.slug, "images/avatar_male.svg")
+        doc.save(update_fields=["avatar"])
 
 
-def build_welcome_chat_message(user):
-    """Create the initial AI Health Bot greeting card for a user."""
-    return ChatMessage.objects.create(
-        user=user,
-        role=ChatMessage.ROLE_ASSISTANT,
-        msg_type="welcome_options",
-        text="Select an option below or upload your prescription to set medicine alarms:",
-        time_label=timezone.localtime().strftime("%I:%M %p").lstrip("0").lower(),
-        payload_json={
+def build_welcome_chat_message():
+    """Return an ephemeral session-only welcome message dict for the AI Health Bot."""
+    return {
+        "id": 1,
+        "role": "assistant",
+        "msg_type": "welcome_options",
+        "text": "Select an option below or upload your prescription to set medicine alarms:",
+        "time_label": timezone.localtime().strftime("%I:%M %p").lstrip("0").lower(),
+        "payload_json": {
             "options": [
                 "Upload Prescription (Auto-Set Alarms)",
-                "Check Symptoms & Wellness",
+                "Upcoming Reminders & Schedule",
                 "Book or Manage Doctor Appointment",
                 "View Health Records & Reports",
             ]
         },
-    )
+    }
 
 
 def sync_today_workout_log(user):

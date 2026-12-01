@@ -18,8 +18,11 @@ def healthmate_globals(request):
     first_name = display_name.split()[0] if display_name else "Member"
     initials = profile.initials if profile else (first_name[:2].upper() or "HM")
 
+    avatar_url = profile.photo_url if profile else ""
+
     return {
         "user_profile": profile,
+        "user_avatar_url": avatar_url,
         "user_display_name": display_name,
         "user_first_name": first_name,
         "user_initials": initials,

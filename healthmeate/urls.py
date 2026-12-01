@@ -11,6 +11,8 @@ urlpatterns = [
     path("connect-google/", views.connect_google_view, name="connect_google"),
     path("auth/google/", views.google_oauth_login, name="google_oauth_login"),
     path("auth/google/callback/", views.google_oauth_callback, name="google_oauth_callback"),
+    path("reminders/google/connect/", views.google_calendar_connect, name="google_calendar_connect"),
+    path("reminders/google/callback/", views.google_calendar_callback, name="google_calendar_callback"),
 
     # ── Dashboard & Vitals & Medicines ─────────────────────────────────────────
     path("", views.dashboard, name="dashboard"),
@@ -21,8 +23,13 @@ urlpatterns = [
     path("calendar/toggle/", views.toggle_calendar, name="toggle_calendar"),
     path("notifications/read/", views.mark_notifications_read, name="mark_notifications_read"),
 
-    # ── User Profile (personal info, medical info, emergency contact, password) ─
+    # ── User Profile & Settings ───────────────────────────────────────────────
     path("profile/", views.profile_view, name="profile"),
+    path("settings/", views.settings_view, name="settings"),
+
+    # ── Custom Admin Dashboard Panel ──────────────────────────────────────────
+    path("admin-panel/", views.admin_panel_view, name="admin_panel"),
+    path("admin-panel/users/toggle/", views.admin_toggle_user_active, name="admin_toggle_user_active"),
 
     # ── Doctor Booking ──────────────────────────────────────────────────────────
     path("booking/", views.dr_booking, name="dr_booking"),
@@ -33,6 +40,7 @@ urlpatterns = [
     path("bot/", views.ai_bot, name="ai_bot"),
     path("bot/start/", views.start_bot, name="start_bot"),
     path("bot/sync-calendar/", views.sync_prescription_calendar, name="sync_prescription_calendar"),
+    path("bot/cancel-rx/", views.cancel_prescription_reminders, name="cancel_prescription_reminders"),
     path("bot/edit-rx/", views.edit_prescription, name="edit_prescription"),
     path("bot/reset/", views.reset_chat, name="reset_chat"),
 
