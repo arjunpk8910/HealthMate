@@ -1,27 +1,28 @@
 {% extends "healthmeate/auth_base.html" %}
 
 {% block title %}Connect Google Account — HealthMate{% endblock %}
+{% block meta_description %}Connect your personal Google Calendar to sync HealthMate medicine alarms and doctor appointments automatically.{% endblock %}
 
 {% block card_content %}
-<div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:18px;" aria-hidden="true">
+<div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:18px;">
   <!-- Google Calendar 31 badge -->
-  <div style="width:52px; height:52px; border-radius:12px; border:1px solid #E6E1D6; background:#FFFFFF; overflow:hidden; display:flex; flex-direction:column; align-items:center; box-shadow:0 4px 12px rgba(31,36,33,0.08);">
+  <div style="width:52px; height:52px; border-radius:12px; border:1px solid #E6E1D6; background:#FFFFFF; overflow:hidden; display:flex; flex-direction:column; align-items:center; box-shadow:0 4px 12px rgba(31,36,33,0.08);" aria-hidden="true">
     <div style="width:100%; height:13px; background:#1B4332;"></div>
     <span style="font-size:1.25rem; font-weight:800; color:#1B4332; line-height:38px;">31</span>
   </div>
 
   <!-- Sync arrows -->
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#5C6660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#5C6660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
   </svg>
 
-  <!-- HealthMate heart badge -->
-  <div style="width:52px; height:52px; border-radius:12px; background:#D8F3DC; border:1px solid #B7E4C7; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(27,67,50,0.12);">
-    <svg viewBox="0 0 48 44" width="32" height="29">
+  <!-- HealthMate heart badge (clickable to Dashboard) -->
+  <a href="{% url 'dashboard' %}" aria-label="Go to HealthMate Dashboard" style="width:52px; height:52px; border-radius:12px; background:#D8F3DC; border:1px solid #B7E4C7; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(27,67,50,0.12); text-decoration:none;">
+    <svg viewBox="0 0 48 44" width="32" height="29" aria-hidden="true">
       <path d="M24 41C24 41 4 28.5 4 14.5C4 7.8 9.2 3 15.5 3C19.4 3 22.6 4.9 24 7.7C25.4 4.9 28.6 3 32.5 3C38.8 3 44 7.8 44 14.5C44 28.5 24 41 24 41Z" fill="#1B4332"/>
       <path d="M8 20H15L18.5 11L23 30L27.5 15L30.5 20H40" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-  </div>
+  </a>
 </div>
 
 <h1 class="auth-heading" style="font-size:1.55rem;">Connect Google Account</h1>

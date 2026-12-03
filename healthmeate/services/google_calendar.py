@@ -1,11 +1,11 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone as dt_timezone
 import logging
 import re
 
 from django.conf import settings
 from django.utils import timezone
 
-from ..models import UserProfile
+from ..models import Appointment, MedicineSchedule, UserProfile
 
 logger = logging.getLogger(__name__)
 
@@ -24,16 +24,13 @@ def _parse_time_label(time_label: str) -> time:
 
 
 def _build_medicine_rrule(med, start_date) -> list[str]:
-    """Build an RFC 5545 RRULE so Google Calendar repeats daily alarms natively."""
+    """Build an RFC 5545 RRULE so Google Calendar repeats daily alarms for COUNT days."""
     if med.end_date and med.end_date >= start_date:
-        until_str = med.end_date.strftime("%Y%m%dT235959Z")
-        return [f"RRULE:FREQ=DAILY;UNTIL={until_str}"]
-
-    match = re.search(r"(\d+)\s*day", (med.instructions or "").lower())
-    days = int(match.group(1)) if match else 7
+        days = (med.end_date - start_date).days + 1
+    else:
+        match = re.search(r"(\d+)\s*day", (med.instructions or "").lower())
+        days = int(match.group(1)) if match else 7
     days = max(1, min(90, days))
-    if days == 1:
-        return []
     return [f"RRULE:FREQ=DAILY;COUNT={days}"]
 
 
@@ -45,6 +42,27 @@ def has_google_calendar_tokens(user) -> bool:
     if not profile or not profile.google_calendar_connected:
         return False
     return bool(profile.google_access_token or profile.google_refresh_token)
+
+
+def disconnect_google_calendar(user) -> None:
+    """Disable Google Calendar sync and clear stored OAuth tokens for the user."""
+    if not user or not user.is_authenticated:
+        return
+    profile = UserProfile.objects.filter(user=user).first()
+    if not profile:
+        return
+    profile.google_calendar_connected = False
+    profile.google_access_token = ""
+    profile.google_refresh_token = ""
+    profile.google_token_expiry = None
+    profile.save(
+        update_fields=[
+            "google_calendar_connected",
+            "google_access_token",
+            "google_refresh_token",
+            "google_token_expiry",
+        ]
+    )
 
 
 def _get_calendar_service(user):
@@ -70,7 +88,10 @@ def _get_calendar_service(user):
 
         expiry = None
         if profile.google_token_expiry:
-            expiry = profile.google_token_expiry.replace(tzinfo=None)
+            if timezone.is_aware(profile.google_token_expiry):
+                expiry = profile.google_token_expiry.astimezone(dt_timezone.utc).replace(tzinfo=None)
+            else:
+                expiry = profile.google_token_expiry
 
         creds = Credentials(
             token=profile.google_access_token or None,
@@ -87,7 +108,7 @@ def _get_calendar_service(user):
             profile.google_access_token = creds.token or ""
             if creds.expiry:
                 profile.google_token_expiry = (
-                    timezone.make_aware(creds.expiry, timezone.utc)
+                    timezone.make_aware(creds.expiry, dt_timezone.utc)
                     if timezone.is_naive(creds.expiry)
                     else creds.expiry
                 )
@@ -99,8 +120,26 @@ def _get_calendar_service(user):
         return None
 
 
+def _upsert_calendar_event(service, existing_event_id: str, body: dict) -> str:
+    """Patch existing event or insert a new one, recovering if an old event was deleted remotely."""
+    if existing_event_id:
+        try:
+            service.events().patch(
+                calendarId="primary",
+                eventId=existing_event_id,
+                body=body,
+            ).execute()
+            return existing_event_id
+        except Exception as exc:
+            status = getattr(getattr(exc, "resp", None), "status", None)
+            if status not in (404, 410):
+                raise
+    created = service.events().insert(calendarId="primary", body=body).execute()
+    return created.get("id", "")
+
+
 def sync_medicine_event(user, med) -> bool:
-    """Create or update a recurring Google Calendar event with native reminders in the user's primary calendar."""
+    """Create or update a recurring Google Calendar event with a 0-min native reminder in the user's primary calendar."""
     service = _get_calendar_service(user)
     if service is None:
         return False
@@ -131,24 +170,13 @@ def sync_medicine_event(user, med) -> bool:
             "useDefault": False,
             "overrides": [
                 {"method": "popup", "minutes": 0},
-                {"method": "popup", "minutes": 10},
             ],
         },
+        "recurrence": _build_medicine_rrule(med, target_date),
     }
-    rrule = _build_medicine_rrule(med, target_date)
-    if rrule:
-        body["recurrence"] = rrule
 
     try:
-        if med.google_event_id:
-            service.events().patch(
-                calendarId="primary",
-                eventId=med.google_event_id,
-                body=body,
-            ).execute()
-        else:
-            created = service.events().insert(calendarId="primary", body=body).execute()
-            med.google_event_id = created.get("id", "")
+        med.google_event_id = _upsert_calendar_event(service, med.google_event_id, body)
         med.synced_to_calendar = True
         med.save(update_fields=["google_event_id", "synced_to_calendar"])
         return True
@@ -187,6 +215,7 @@ def sync_appointment_event(user, appt) -> bool:
         "location": appt.doctor.hospital,
         "description": (
             f"Doctor: {appt.doctor.name} ({appt.doctor.specialty})\n"
+            f"Hospital: {appt.doctor.hospital}\n"
             f"Fee: ₹{appt.fee_inr}\n"
             f"Meeting ID: {appt.meeting_id}\n"
             f"Reason: {appt.reason or 'General consultation'}"
@@ -200,16 +229,8 @@ def sync_appointment_event(user, appt) -> bool:
     }
 
     try:
-        if appt.google_event_id:
-            service.events().patch(
-                calendarId="primary",
-                eventId=appt.google_event_id,
-                body=body,
-            ).execute()
-        else:
-            created = service.events().insert(calendarId="primary", body=body).execute()
-            appt.google_event_id = created.get("id", "")
-            appt.save(update_fields=["google_event_id"])
+        appt.google_event_id = _upsert_calendar_event(service, appt.google_event_id, body)
+        appt.save(update_fields=["google_event_id"])
         return True
     except Exception as exc:
         logger.warning("Google Calendar appointment sync failed for user %s: %s", user.pk, exc)
@@ -225,7 +246,38 @@ def delete_appointment_event(user, appt) -> bool:
         return False
     try:
         service.events().delete(calendarId="primary", eventId=appt.google_event_id).execute()
+        appt.google_event_id = ""
+        appt.save(update_fields=["google_event_id"])
         return True
     except Exception as exc:
         logger.warning("Google Calendar appointment delete failed for user %s: %s", user.pk, exc)
         return False
+
+
+def sync_user_pending_calendar_items(user) -> tuple[int, int]:
+    """Sync all unsynced active medicines and scheduled appointments for the user."""
+    if not has_google_calendar_tokens(user):
+        return 0, 0
+
+    synced_appts = 0
+    for appt in Appointment.objects.filter(
+        user=user,
+        status=Appointment.STATUS_SCHEDULED,
+        google_event_id="",
+    ).select_related("doctor"):
+        if sync_appointment_event(user, appt):
+            synced_appts += 1
+
+    synced_meds = 0
+    for med in MedicineSchedule.objects.filter(
+        user=user,
+        is_active=True,
+        google_event_id="",
+    ):
+        if sync_medicine_event(user, med):
+            if not med.taken and med.status == "Pending":
+                med.status = "Synced"
+                med.save(update_fields=["status"])
+            synced_meds += 1
+
+    return synced_appts, synced_meds

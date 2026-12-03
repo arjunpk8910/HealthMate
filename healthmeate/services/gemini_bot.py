@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ..models import Appointment, Doctor, HealthReport, MedicineSchedule, Notification
-from .google_calendar import sync_appointment_event, sync_medicine_event
+from .google_calendar import delete_appointment_event, sync_appointment_event, sync_medicine_event
 from .health_data import compute_weekly_stats
 
 
@@ -241,7 +241,7 @@ def generate_health_reply(
         if appt:
             lines.append(
                 f"\n**Upcoming Appointment:** {appt.doctor.name} ({appt.doctor.specialty}) on "
-                f"**{appt.date_display} at {appt.time_label if hasattr(appt, 'time_label') else appt.time_display}** ({appt.visit_type})"
+                f"**{appt.date_display} at {appt.time_display}** ({appt.visit_type})"
             )
 
         lines.append(
@@ -356,19 +356,21 @@ def generate_health_reply(
             if appt:
                 appt.status = Appointment.STATUS_CANCELLED
                 appt.save(update_fields=["status"])
+                delete_appointment_event(user, appt)
                 return (
                     f"Done — your appointment with **{appt.doctor.name}** on {appt.date_display} has been cancelled. "
                     "You can book a new slot anytime on the **Dr Booking** page.",
                     {"topic": None, "step": 0, "data": {}},
                 )
-        if any(w in lowered for w in ("reschedule", "book", "new", "another", "yes", "cardio", "general", "derma", "neuro", "ortho")):
-            matching_docs = list(
-                Doctor.objects.filter(status=Doctor.STATUS_AVAILABLE).filter(
-                    Q_match := (
-                        __import__("django.db.models", fromlist=["Q"]).Q(specialty__icontains=clean_prompt)
-                        | __import__("django.db.models", fromlist=["Q"]).Q(name__icontains=clean_prompt)
-                    )
-                )[:3]
+        if any(w in lowered for w in ("reschedule", "book", "new", "another", "yes", "cardio", "general", "derma", "neuro", "ortho", "pediatric", "gyno")):
+            tokens = [tok for tok in re.findall(r"[a-z]+", lowered) if len(tok) >= 4 and tok not in {"book", "with", "doctor", "reschedule", "another", "appointment"}]
+            doc_q = Q()
+            for tok in tokens:
+                doc_q |= Q(specialty__icontains=tok) | Q(name__icontains=tok)
+            matching_docs = (
+                list(Doctor.objects.filter(status=Doctor.STATUS_AVAILABLE).filter(doc_q)[:3])
+                if tokens
+                else []
             )
             if matching_docs:
                 doc_list = "\n".join(

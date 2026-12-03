@@ -42,9 +42,11 @@ from .services.google_calendar import (
     GOOGLE_CALENDAR_SCOPE,
     delete_appointment_event,
     delete_medicine_event,
+    disconnect_google_calendar,
     has_google_calendar_tokens,
     sync_appointment_event,
     sync_medicine_event,
+    sync_user_pending_calendar_items,
 )
 from .services.health_data import (
     SPECIALTIES,
@@ -295,16 +297,21 @@ def connect_google_view(request):
         if action == "connect":
             if getattr(settings, "GOOGLE_CLIENT_ID", "").strip() and getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip():
                 return redirect("google_calendar_connect")
-            profile.google_calendar_connected = True
-            profile.save(update_fields=["google_calendar_connected"])
-            messages.success(request, "Google Calendar connected! Medicine alarms & appointments will sync automatically.")
-        else:
-            profile.google_calendar_connected = False
-            profile.save(update_fields=["google_calendar_connected"])
-            messages.info(request, "You can connect Google Calendar anytime from your Dashboard.")
+            messages.error(
+                request,
+                "Google OAuth credentials are not configured in .env. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to connect Google Calendar.",
+            )
+            return redirect("connect_google")
+        profile.google_calendar_connected = False
+        profile.save(update_fields=["google_calendar_connected"])
+        messages.info(request, "You can connect Google Calendar anytime from your Dashboard or Settings.")
         return redirect("dashboard")
 
-    return render(request, "healthmeate/auth_connect_google.html", {"profile": profile})
+    return render(
+        request,
+        "healthmeate/auth_connect_google.html",
+        {"profile": profile, "calendar_tokens_active": has_google_calendar_tokens(request.user)},
+    )
 
 
 def _store_google_tokens(profile, token_data: dict):
@@ -354,13 +361,14 @@ def _make_oauth_state(origin: str) -> str:
 def _verify_oauth_state(state: str, expected_state: str | None) -> tuple[bool, str]:
     if not state:
         return False, "login"
-    if expected_state and secrets.compare_digest(state, expected_state):
-        return True, "login"
     signer = TimestampSigner(salt="healthmate-google-oauth")
     try:
         unsigned = signer.unsign(state, max_age=600)
-        origin = unsigned.split(":", 1)[0]
-        return True, ("register" if origin == "register" else "login")
+        parts = unsigned.rsplit(":", 1)
+        origin = parts[0] if len(parts) == 2 else "login"
+        if expected_state and not secrets.compare_digest(state, expected_state):
+            return False, "login"
+        return True, origin
     except (BadSignature, SignatureExpired):
         return False, "login"
 
@@ -507,6 +515,7 @@ def google_oauth_callback(request):
         if updated_fields:
             profile.save(update_fields=updated_fields)
         _store_google_tokens(profile, token_data)
+        sync_user_pending_calendar_items(user)
         messages.success(request, f"Welcome back, {first_name}! Your Google Calendar is ready for reminder sync.")
     else:
         user = User.objects.create_user(
@@ -535,19 +544,20 @@ def google_oauth_callback(request):
 @login_required
 def google_calendar_connect(request):
     """Authorize the logged-in user's personal Google Calendar for native reminder notifications."""
-    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
-    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip()
-    if not client_id or not client_secret:
-        messages.error(request, "Google OAuth credentials are not configured in .env.")
-        return redirect("dashboard")
-
     next_url = request.GET.get("next", "").strip()
     if next_url.startswith("/") and not next_url.startswith("//"):
         request.session["google_cal_next"] = next_url
     else:
+        next_url = ""
         request.session.pop("google_cal_next", None)
 
-    state = _make_oauth_state("calendar")
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
+    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        messages.error(request, "Google OAuth credentials are not configured in .env.")
+        return redirect(next_url or "dashboard")
+
+    state = _make_oauth_state(f"cal:{request.user.pk}")
     request.session["google_cal_state"] = state
     params = {
         "client_id": client_id,
@@ -562,26 +572,46 @@ def google_calendar_connect(request):
     return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}")
 
 
-@login_required
 def google_calendar_callback(request):
-    """Store Google Calendar tokens for the user and sync any pending medicine reminders."""
+    """Store Google Calendar tokens for the user and sync any pending appointments & medicine reminders."""
+    next_url = request.session.pop("google_cal_next", "")
+    safe_next = next_url if (next_url.startswith("/") and not next_url.startswith("//")) else "dashboard"
+
     if request.GET.get("error"):
-        messages.error(request, "Google Calendar authorization was cancelled.")
-        return redirect("dashboard")
+        if request.user.is_authenticated:
+            messages.error(request, "Google Calendar authorization was cancelled.")
+            return redirect(safe_next)
+        return redirect("login")
 
     state = request.GET.get("state", "")
     expected_state = request.session.pop("google_cal_state", None)
-    state_ok, _ = _verify_oauth_state(state, expected_state)
-    if not state_ok:
-        messages.error(request, "Invalid Google Calendar session state. Please try again.")
-        return redirect("dashboard")
+    state_ok, state_payload = _verify_oauth_state(state, expected_state)
+
+    target_user = request.user if request.user.is_authenticated else None
+    if state_ok and state_payload.startswith("cal:"):
+        try:
+            state_uid = int(state_payload.split(":", 1)[1])
+            state_user = User.objects.filter(pk=state_uid, is_active=True).first()
+            if target_user is None:
+                target_user = state_user
+            elif state_user is not None and state_user.pk != target_user.pk:
+                state_ok = False
+        except (TypeError, ValueError):
+            state_ok = False
+
+    if not state_ok or target_user is None:
+        messages.error(request, "Invalid Google Calendar session state. Please sign in and try again.")
+        return redirect("login" if not request.user.is_authenticated else safe_next)
+
+    if not request.user.is_authenticated:
+        auth_login(request, target_user, backend="django.contrib.auth.backends.ModelBackend")
 
     code = request.GET.get("code", "").strip()
     client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
     client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip()
     if not code or not client_id or not client_secret:
         messages.error(request, "Missing Google Calendar authorization details.")
-        return redirect("dashboard")
+        return redirect(safe_next)
 
     try:
         token_resp = http_requests.post(
@@ -598,32 +628,26 @@ def google_calendar_callback(request):
         token_data = token_resp.json()
         if token_resp.status_code != 200 or "access_token" not in token_data:
             messages.error(request, "Could not connect Google Calendar. Please try again.")
-            return redirect("dashboard")
+            return redirect(safe_next)
     except Exception:
         messages.error(request, "Unable to reach Google Calendar right now.")
-        return redirect("dashboard")
+        return redirect(safe_next)
 
-    profile = provision_user_health_data(request.user)
+    profile = provision_user_health_data(target_user)
     profile.google_calendar_connected = True
     profile.save(update_fields=["google_calendar_connected"])
     _store_google_tokens(profile, token_data)
 
-    synced_count = 0
-    for med in MedicineSchedule.objects.filter(user=request.user, google_event_id=""):
-        if sync_medicine_event(request.user, med):
-            synced_count += 1
-
-    if synced_count:
+    synced_appts, synced_meds = sync_user_pending_calendar_items(target_user)
+    total_synced = synced_appts + synced_meds
+    if total_synced > 0:
         messages.success(
             request,
-            f"Google Calendar connected! Synced {synced_count} medicine reminder(s) to your personal calendar.",
+            f"Google Calendar connected! Synced {synced_meds} medicine alarm(s) and {synced_appts} appointment(s) to your personal calendar.",
         )
     else:
-        messages.success(request, "Google Calendar connected! New medicine alarms will sync to your calendar.")
-    next_url = request.session.pop("google_cal_next", "")
-    if next_url.startswith("/") and not next_url.startswith("//"):
-        return redirect(next_url)
-    return redirect("dashboard")
+        messages.success(request, "Google Calendar connected! New medicine alarms and appointments will sync automatically.")
+    return redirect(safe_next)
 
 
 # ---------------------------------------------------------------------------
@@ -642,6 +666,7 @@ def dashboard(request):
         "active_page": "dashboard",
         "user_name": profile.first_name_display,
         "profile": profile,
+        "calendar_tokens_active": has_google_calendar_tokens(request.user),
         "booking": booking,
         "medicines": medicines,
         "heart_rate": profile.heart_rate if profile.heart_rate is not None else "--",
@@ -664,9 +689,10 @@ def toggle_medicine(request):
     med_id = request.POST.get("med_id", "")
     med = get_object_or_404(MedicineSchedule, pk=med_id, user=request.user)
     med.taken = not med.taken
-    med.status = "Taken" if med.taken else "Pending"
+    med.status = "Taken" if med.taken else ("Synced" if med.synced_to_calendar else "Pending")
     med.save(update_fields=["taken", "status"])
     sync_medicine_event(request.user, med)
+    messages.success(request, f"{med.name} marked as {med.status}.")
     return redirect("dashboard")
 
 
@@ -677,26 +703,53 @@ def add_medicine(request):
     dose = request.POST.get("dose", "Daily Dose").strip() or "Daily Dose"
     time_label = request.POST.get("time_label", "08:00 AM").strip() or "08:00 AM"
     instructions = request.POST.get("instructions", "").strip()
+    duration_raw = request.POST.get("duration_days", "7").strip()
+    try:
+        duration_days = max(1, min(90, int(duration_raw or "7")))
+    except ValueError:
+        duration_days = 7
+
+    today = timezone.localdate()
+    end_date = today + timezone.timedelta(days=duration_days - 1)
 
     if name:
-        med = MedicineSchedule.objects.create(
+        med, created = MedicineSchedule.objects.get_or_create(
             user=request.user,
-            name=name,
-            dose=dose,
-            time_label=time_label,
-            instructions=instructions,
-            status="Pending",
-            taken=False,
-            source="manual",
-            sort_order=MedicineSchedule.objects.filter(user=request.user).count() + 1,
+            name=name[:150],
+            time_label=time_label[:30],
+            defaults={
+                "dose": dose[:80],
+                "instructions": instructions[:200],
+                "start_date": today,
+                "end_date": end_date,
+                "status": "Pending",
+                "taken": False,
+                "is_active": True,
+                "source": "manual",
+                "sort_order": MedicineSchedule.objects.filter(user=request.user).count() + 1,
+            },
         )
+        if not created:
+            med.dose = dose[:80]
+            med.instructions = instructions[:200]
+            med.start_date = today
+            med.end_date = end_date
+            med.is_active = True
+            if not med.taken:
+                med.status = "Pending"
+            med.save(update_fields=["dose", "instructions", "start_date", "end_date", "is_active", "status"])
         synced = sync_medicine_event(request.user, med)
         if synced:
+            if not med.taken:
+                med.status = "Synced"
+                med.save(update_fields=["status"])
             messages.success(request, f"Added {name} ({time_label}) and synced alarm to your Google Calendar.")
         elif has_google_calendar_tokens(request.user):
             messages.warning(request, f"Added {name} ({time_label}) to HealthMate, but Google Calendar sync failed. Try reconnecting Calendar.")
         else:
             messages.success(request, f"Added {name} ({time_label}) to your schedule. Connect Google Calendar to get native alarm notifications.")
+    else:
+        messages.error(request, "Please enter a medicine name.")
     return redirect("dashboard")
 
 
@@ -742,20 +795,37 @@ def update_vitals(request):
 @require_POST
 def toggle_calendar(request):
     profile = provision_user_health_data(request.user)
-    if not profile.google_calendar_connected and not has_google_calendar_tokens(request.user):
+    has_raw_tokens = bool(profile.google_access_token or profile.google_refresh_token)
+    if not has_raw_tokens:
         if getattr(settings, "GOOGLE_CLIENT_ID", "").strip() and getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip():
-            return redirect("google_calendar_connect")
+            return redirect(f"{reverse('google_calendar_connect')}?next={reverse('dashboard')}")
+        messages.error(request, "Google OAuth credentials are not configured in .env.")
+        return redirect("dashboard")
+
     profile.google_calendar_connected = not profile.google_calendar_connected
     profile.save(update_fields=["google_calendar_connected"])
-    state_label = "connected" if profile.google_calendar_connected else "paused"
-    messages.info(request, f"Google Calendar sync is now {state_label}.")
+    if profile.google_calendar_connected:
+        synced_appts, synced_meds = sync_user_pending_calendar_items(request.user)
+        if synced_appts or synced_meds:
+            messages.success(
+                request,
+                f"Google Calendar sync enabled! Synced {synced_meds} medicine alarm(s) and {synced_appts} appointment(s).",
+            )
+        else:
+            messages.success(request, "Google Calendar sync is now active.")
+    else:
+        messages.info(request, "Google Calendar sync is now paused.")
     return redirect("dashboard")
 
 
 @login_required
 @require_POST
 def mark_notifications_read(request):
-    Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    updated = Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    if updated:
+        messages.success(request, f"Marked {updated} notification(s) as read.")
+    else:
+        messages.info(request, "All notifications are already read.")
     next_url = request.POST.get("next") or request.META.get("HTTP_REFERER") or reverse("dashboard")
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         next_url = reverse("dashboard")
@@ -775,9 +845,12 @@ def dr_booking(request):
         if visit_type not in (Appointment.VISIT_VIDEO, Appointment.VISIT_CLINIC):
             visit_type = Appointment.VISIT_VIDEO
 
-        doctor = Doctor.objects.filter(slug=doctor_slug).first() or Doctor.objects.first()
+        if doctor_slug:
+            doctor = Doctor.objects.filter(slug=doctor_slug).first()
+        else:
+            doctor = Doctor.objects.first()
         if not doctor:
-            messages.error(request, "No doctors are currently available.")
+            messages.error(request, "Selected doctor was not found.")
             return redirect("dr_booking")
 
         today = timezone.localdate()
@@ -795,6 +868,10 @@ def dr_booking(request):
             parsed_time = datetime.strptime(time_raw, "%H:%M").time() if time_raw else time(10, 30)
         except ValueError:
             messages.error(request, "Please select a valid appointment time.")
+            return redirect("dr_booking")
+
+        if parsed_date == today and parsed_time < timezone.localtime().time():
+            messages.error(request, "Appointment time cannot be in the past.")
             return redirect("dr_booking")
 
         reason = request.POST.get("reason", "").strip()[:255]
@@ -832,7 +909,7 @@ def dr_booking(request):
             appt.meeting_id = f"HM-{doctor.location[:5].upper()}-{1000 + appt.id}"
             appt.save(update_fields=["meeting_id"])
 
-        sync_appointment_event(request.user, appt)
+        cal_synced = sync_appointment_event(request.user, appt)
 
         Notification.objects.create(
             user=request.user,
@@ -841,9 +918,10 @@ def dr_booking(request):
             category="appointment",
         )
 
+        cal_note = " & added to your Google Calendar" if cal_synced else ""
         messages.success(
             request,
-            f"Appointment confirmed with {doctor.name} on {appt.date_display} at {appt.time_display} (Fee: ₹{doctor.fee_inr}).",
+            f"Appointment confirmed with {doctor.name} on {appt.date_display} at {appt.time_display} (Fee: ₹{doctor.fee_inr}){cal_note}.",
         )
         return redirect("dr_booking")
 
@@ -910,6 +988,8 @@ def cancel_booking(request):
             category="appointment",
         )
         messages.info(request, f"Your appointment with {appt.doctor.name} has been cancelled.")
+    else:
+        messages.warning(request, "No active appointment found to cancel.")
     return redirect("dr_booking")
 
 
@@ -1076,6 +1156,17 @@ def _confirm_pending_prescription_reminders(request, chat_history: list, msg_id:
             request,
             f"Synced {synced_count} medicine alarm(s) to your personal Google Calendar with native notifications.",
         )
+        needs_cal_btn = False
+    elif can_sync:
+        confirm_text = (
+            f"Confirmed! Saved **{added_count}** medicine reminder(s) to your schedule, but syncing to Google Calendar "
+            "did not complete (your Google authorization may have expired). Click below to reconnect Google Calendar."
+        )
+        messages.warning(
+            request,
+            "Medicines saved to Today's Schedule, but Google Calendar sync failed. Please reconnect Google Calendar.",
+        )
+        needs_cal_btn = True
     else:
         confirm_text = (
             f"Confirmed! Saved **{added_count}** medicine reminder(s) to your schedule. "
@@ -1085,18 +1176,19 @@ def _confirm_pending_prescription_reminders(request, chat_history: list, msg_id:
             request,
             "Medicines saved to Today's Schedule. Connect your Google Calendar to receive native Google alarm notifications.",
         )
+        needs_cal_btn = True
 
     chat_history.append(
         {
             "id": _next_session_msg_id(chat_history),
             "role": "assistant",
-            "msg_type": "prescription_confirmed" if synced_count > 0 else "calendar_connect_prompt",
+            "msg_type": "prescription_confirmed" if not needs_cal_btn else "calendar_connect_prompt",
             "text": confirm_text,
             "time_label": _format_human_time(),
             "payload_json": {
                 "added_count": added_count,
                 "synced_count": synced_count,
-                "needs_calendar_connect": not can_sync,
+                "needs_calendar_connect": needs_cal_btn,
             },
         }
     )
@@ -1128,6 +1220,39 @@ def _cancel_pending_prescription_reminders(request, chat_history: list, msg_id: 
     messages.info(request, "Pending prescription reminders cancelled.")
 
 
+def _compress_uploaded_image(uploaded_file, max_dim: int = 1600):
+    """Downscale and compress uploaded raster images with Pillow while preserving non-image or tiny inputs."""
+    from io import BytesIO
+    from django.core.files.base import ContentFile
+
+    ext = Path(uploaded_file.name).suffix.lower()
+    if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
+        return uploaded_file
+    try:
+        from PIL import Image, ImageOps
+
+        uploaded_file.seek(0)
+        with Image.open(uploaded_file) as im:
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            out = BytesIO()
+            fmt = "PNG" if ext == ".png" else ("WEBP" if ext == ".webp" else "JPEG")
+            if fmt == "JPEG" and im.mode in ("RGBA", "LA", "P"):
+                im = im.convert("RGB")
+            save_kwargs = {"optimize": True}
+            if fmt in ("JPEG", "WEBP"):
+                save_kwargs["quality"] = 82
+            im.save(out, format=fmt, **save_kwargs)
+            compressed = ContentFile(out.getvalue(), name=uploaded_file.name)
+            return compressed if compressed.size < uploaded_file.size else uploaded_file
+    except Exception:
+        try:
+            uploaded_file.seek(0)
+        except Exception:
+            pass
+        return uploaded_file
+
+
 @login_required
 def ai_bot(request):
     provision_user_health_data(request.user)
@@ -1140,17 +1265,32 @@ def ai_bot(request):
         now_label = _format_human_time()
 
         if uploaded_file:
+            allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+            file_ext = Path(uploaded_file.name).suffix.lower()
+            if file_ext not in allowed_exts:
+                messages.error(
+                    request,
+                    "Unsupported file type. Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription.",
+                )
+                return redirect("ai_bot")
+            if uploaded_file.size > 10 * 1024 * 1024:
+                messages.error(request, "Prescription file is too large (max 10 MB).")
+                return redirect("ai_bot")
+
             upload_dir = Path(settings.MEDIA_ROOT) / "prescriptions" / f"user_{request.user.id}"
             upload_dir.mkdir(parents=True, exist_ok=True)
             fs = FileSystemStorage(
                 location=upload_dir,
                 base_url=f"{settings.MEDIA_URL}prescriptions/user_{request.user.id}/",
             )
-            saved_name = fs.save(uploaded_file.name, uploaded_file)
+            file_to_save = _compress_uploaded_image(uploaded_file, max_dim=1600)
+            saved_name = fs.save(uploaded_file.name, file_to_save)
             file_url = fs.url(saved_name)
             saved_path = upload_dir / saved_name
-            size_mb = round(uploaded_file.size / (1024 * 1024), 2)
-            size_label = f"{size_mb} MB" if size_mb >= 0.1 else f"{max(1, uploaded_file.size // 1024)} KB"
+            saved_size = getattr(file_to_save, "size", uploaded_file.size)
+            size_mb = round(saved_size / (1024 * 1024), 2)
+            size_label = f"{size_mb} MB" if size_mb >= 0.1 else f"{max(1, saved_size // 1024)} KB"
+            is_image = file_ext in {".png", ".jpg", ".jpeg", ".webp"}
 
             chat_history.append(
                 {
@@ -1160,6 +1300,7 @@ def ai_bot(request):
                     "file_name": uploaded_file.name,
                     "file_size": size_label,
                     "file_url": file_url,
+                    "is_image": is_image,
                     "text": prompt or "Please extract schedule and set reminders.",
                     "time_label": now_label,
                 }
@@ -1224,6 +1365,8 @@ def ai_bot(request):
                     }
                 )
                 request.session["bot_chat_history"] = chat_history
+        else:
+            messages.warning(request, "Please type a health question or attach a prescription image.")
 
         return redirect("ai_bot")
 
@@ -1289,22 +1432,42 @@ def edit_prescription(request):
     doses = request.POST.getlist("med_dose")
     times = request.POST.getlist("med_time")
     instructions_list = request.POST.getlist("med_instructions")
+    durations_list = request.POST.getlist("med_duration")
+
+    prev_items = list((rx_msg.get("payload_json") or {}).get("items", []))
+    today = timezone.localdate()
 
     updated_items = []
     for i, raw_name in enumerate(names):
         name = raw_name.strip()
         if not name:
             continue
+        prev = prev_items[i] if i < len(prev_items) and isinstance(prev_items[i], dict) else {}
         dose = doses[i].strip() if i < len(doses) and doses[i].strip() else "Daily Dose"
         t_lbl = times[i].strip() if i < len(times) and times[i].strip() else "08:00 AM"
         instr = instructions_list[i].strip() if i < len(instructions_list) and instructions_list[i].strip() else "As prescribed"
+        raw_dur = durations_list[i].strip() if i < len(durations_list) else ""
+        try:
+            dur_days = max(1, min(90, int(raw_dur or prev.get("duration_days") or 7)))
+        except (TypeError, ValueError):
+            dur_days = 7
+        start_str = str(prev.get("start_date") or today.isoformat())
+        start_dt = _parse_iso_date(start_str) or today
+        end_str = (start_dt + timezone.timedelta(days=dur_days - 1)).isoformat()
+        dur_note = f"{dur_days} day{'s' if dur_days != 1 else ''}"
         updated_items.append(
             {
                 "name": name,
                 "dose": dose,
+                "dosage": dose,
                 "time_label": t_lbl,
+                "duration_days": dur_days,
+                "start_date": start_dt.isoformat(),
+                "end_date": end_str,
                 "instructions": instr,
-                "details": f"{instr} • {t_lbl}",
+                "unclear": False,
+                "unclear_note": "",
+                "details": f"{dose} • {instr} • {t_lbl} ({dur_note})",
             }
         )
 
@@ -1321,6 +1484,8 @@ def edit_prescription(request):
             "items": updated_items,
         }
         messages.success(request, "Prescription schedule details updated. Click Confirm & Set Reminders to save.")
+    else:
+        messages.error(request, "Please provide at least one medicine name.")
     return redirect("ai_bot")
 
 
@@ -1370,9 +1535,13 @@ def toggle_workout(request):
     routine.save(update_fields=["completed", "completed_at"])
 
     sync_today_workout_log(request.user)
+    messages.success(
+        request,
+        f"Completed '{routine.title}'!" if routine.completed else f"Marked '{routine.title}' as pending.",
+    )
 
     if category and category != "All Routines":
-        return redirect(f"{reverse('workout_plans')}?category={category}")
+        return redirect(f"{reverse('workout_plans')}?{urlencode({'category': category})}")
     return redirect("workout_plans")
 
 
@@ -1415,7 +1584,9 @@ def add_custom_workout(request):
             completed_at="Pending",
         )
         messages.success(request, f"Added routine: {title}")
-    return redirect(f"{reverse('workout_plans')}?category={category}")
+    else:
+        messages.error(request, "Please enter a routine name.")
+    return redirect(f"{reverse('workout_plans')}?{urlencode({'category': category})}")
 
 
 @login_required
@@ -1445,10 +1616,21 @@ def workout_plans_pdf(request):
 @login_required
 def reports_view(request):
     provision_user_health_data(request.user)
-    reports = list(HealthReport.objects.filter(user=request.user))
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "All").strip() or "All"
+
+    qs = HealthReport.objects.filter(user=request.user)
+    if status_filter != "All":
+        qs = qs.filter(status=status_filter)
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(provider__icontains=q) | Q(summary__icontains=q))
+
     context = {
         "active_page": "reports",
-        "reports": reports,
+        "reports": list(qs),
+        "search_query": q,
+        "selected_status": status_filter,
+        "status_choices": ["All", "Normal", "Slightly High", "Attention"],
     }
     return render(request, "healthmeate/reports.html", context)
 
@@ -1469,7 +1651,7 @@ def add_report(request):
             rep_date = timezone.localdate()
 
         base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "report"
-        slug = f"{base_slug}-{HealthReport.objects.filter(user=request.user).count() + 1}"
+        slug = f"{base_slug}-{HealthReport.objects.filter(user=request.user).count() + 1}-{secrets.token_hex(2)}"
         HealthReport.objects.create(
             user=request.user,
             slug=slug,
@@ -1481,6 +1663,18 @@ def add_report(request):
             metrics_json=[["Primary Assessment", status, "Standard Reference", status]],
         )
         messages.success(request, f"Added lab report: {name}")
+    else:
+        messages.error(request, "Please enter a lab report name.")
+    return redirect("reports")
+
+
+@login_required
+@require_POST
+def delete_report(request):
+    report_id = request.POST.get("report_id", "").strip()
+    report = get_object_or_404(HealthReport, pk=report_id, user=request.user)
+    report.delete()
+    messages.info(request, "Lab report deleted.")
     return redirect("reports")
 
 
@@ -1491,7 +1685,12 @@ def report_pdf(request, report_id):
     report = HealthReport.objects.filter(user=request.user, slug=report_id).first()
     if report is None:
         raise Http404("Report not found")
-    return build_report_pdf(report.to_pdf_dict(), patient_name=profile.display_name)
+    as_attachment = request.GET.get("download", "").strip() == "1"
+    return build_report_pdf(
+        report.to_pdf_dict(),
+        patient_name=profile.display_name,
+        as_attachment=as_attachment,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1529,7 +1728,11 @@ def profile_view(request):
 
             if dob_raw:
                 try:
-                    profile.date_of_birth = datetime.strptime(dob_raw, "%Y-%m-%d").date()
+                    parsed_dob = datetime.strptime(dob_raw, "%Y-%m-%d").date()
+                    if parsed_dob > timezone.localdate():
+                        messages.error(request, "Date of birth cannot be in the future.")
+                        return redirect("profile")
+                    profile.date_of_birth = parsed_dob
                 except ValueError:
                     messages.error(request, "Invalid date of birth format.")
                     return redirect("profile")
@@ -1584,14 +1787,17 @@ def profile_view(request):
             messages.success(request, "Emergency contact saved successfully.")
 
         elif action == "change_password":
-            # ── Change password — requires current password ──────────────────
-            current_pw = request.POST.get("current_password", "")
+            # ── Change password ───────────────────────────────────────────────
             new_pw = request.POST.get("new_password", "")
             confirm_pw = request.POST.get("confirm_password", "")
 
-            if not request.user.check_password(current_pw):
-                messages.error(request, "Current password is incorrect.")
-            elif len(new_pw) < 6:
+            if request.user.has_usable_password():
+                current_pw = request.POST.get("current_password", "")
+                if not request.user.check_password(current_pw):
+                    messages.error(request, "Current password is incorrect.")
+                    return redirect("profile")
+
+            if len(new_pw) < 6:
                 messages.error(request, "New password must be at least 6 characters.")
             elif new_pw != confirm_pw:
                 messages.error(request, "New passwords do not match.")
@@ -1620,6 +1826,8 @@ def profile_view(request):
         "active_page": "profile",
         "profile": profile,
         "user": request.user,
+        "has_usable_password": request.user.has_usable_password(),
+        "today": timezone.localdate(),
         "recent_appointments": recent_appointments,
         "recent_reports": recent_reports,
         "blood_group_choices": profile.BLOOD_GROUP_CHOICES,
@@ -1665,7 +1873,7 @@ def settings_view(request):
 
             if profile.profile_photo:
                 profile.profile_photo.delete(save=False)
-            profile.profile_photo = uploaded_photo
+            profile.profile_photo = _compress_uploaded_image(uploaded_photo, max_dim=800)
             profile.save(update_fields=["profile_photo"])
             messages.success(request, "Passport/profile photo updated successfully.")
             return redirect("settings")
@@ -1712,7 +1920,11 @@ def settings_view(request):
 
             if dob_raw:
                 try:
-                    profile.date_of_birth = datetime.strptime(dob_raw, "%Y-%m-%d").date()
+                    parsed_dob = datetime.strptime(dob_raw, "%Y-%m-%d").date()
+                    if parsed_dob > timezone.localdate():
+                        messages.error(request, "Date of birth cannot be in the future.")
+                        return redirect("settings")
+                    profile.date_of_birth = parsed_dob
                 except ValueError:
                     messages.error(request, "Invalid date of birth format.")
                     return redirect("settings")
@@ -1748,15 +1960,38 @@ def settings_view(request):
             return redirect("settings")
 
         elif action == "preferences":
+            if request.POST.get("disconnect_calendar") == "1":
+                disconnect_google_calendar(request.user)
+                messages.info(request, "Google Calendar has been disconnected from your account.")
+                return redirect("settings")
+
             cal_enabled = request.POST.get("google_calendar_connected") == "on"
+            has_raw_tokens = bool(profile.google_access_token or profile.google_refresh_token)
+            if cal_enabled and not has_raw_tokens:
+                if getattr(settings, "GOOGLE_CLIENT_ID", "").strip() and getattr(settings, "GOOGLE_CLIENT_SECRET", "").strip():
+                    return redirect(f"{reverse('google_calendar_connect')}?next={reverse('settings')}")
+                messages.error(request, "Please connect your Google account before enabling calendar sync.")
+                return redirect("settings")
+
             profile.google_calendar_connected = cal_enabled
             profile.save(update_fields=["google_calendar_connected"])
-            messages.success(request, "Account preferences updated.")
+            if cal_enabled:
+                synced_appts, synced_meds = sync_user_pending_calendar_items(request.user)
+                if synced_appts or synced_meds:
+                    messages.success(
+                        request,
+                        f"Google Calendar sync enabled! Synced {synced_meds} medicine alarm(s) and {synced_appts} appointment(s).",
+                    )
+                else:
+                    messages.success(request, "Google Calendar sync is now active.")
+            else:
+                messages.info(request, "Google Calendar sync paused.")
             return redirect("settings")
 
     context = {
         "active_page": "settings",
         "profile": profile,
+        "calendar_tokens_active": has_google_calendar_tokens(request.user),
         "has_usable_password": request.user.has_usable_password(),
         "blood_group_choices": profile.BLOOD_GROUP_CHOICES,
         "gender_choices": profile.GENDER_CHOICES,
@@ -1914,3 +2149,8 @@ def admin_toggle_user_active(request):
     next_filter = request.POST.get("filter", "all").strip()
     next_q = request.POST.get("q", "").strip()
     return redirect(f"{reverse('admin_panel')}?{urlencode({'filter': next_filter, 'q': next_q})}")
+
+
+def custom_404_view(request, exception=None):
+    """Render a branded HealthMate 404 error page."""
+    return render(request, "404.html", status=404)

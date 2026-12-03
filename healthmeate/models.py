@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote_plus
 
 from django.conf import settings
@@ -312,9 +312,9 @@ class Appointment(models.Model):
     @property
     def google_calendar_url(self):
         start_dt = datetime.combine(self.appointment_date, self.appointment_time)
+        end_dt = start_dt + timedelta(minutes=45)
         start_str = start_dt.strftime("%Y%m%dT%H%M00")
-        end_hour = (start_dt.hour + 1) % 24
-        end_str = start_dt.replace(hour=end_hour).strftime("%Y%m%dT%H%M00")
+        end_str = end_dt.strftime("%Y%m%dT%H%M00")
         title = quote_plus(f"HealthMate {self.visit_type}: {self.doctor.name}")
         details = quote_plus(
             f"Doctor: {self.doctor.name} ({self.doctor.specialty})\n"
@@ -323,7 +323,7 @@ class Appointment(models.Model):
         location = quote_plus(self.doctor.hospital)
         return (
             f"https://calendar.google.com/calendar/render?action=TEMPLATE"
-            f"&text={title}&dates={start_str}/{end_str}&details={details}&location={location}"
+            f"&text={title}&dates={start_str}/{end_str}&ctz=Asia/Kolkata&details={details}&location={location}"
         )
 
 
@@ -392,22 +392,6 @@ class WorkoutRoutine(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.user.email})"
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# DATA ISOLATION GUARANTEE
-# ─────────────────────────────────────────────────────────────────────────────
-# Every model above (UserProfile, Appointment, MedicineSchedule, WorkoutRoutine,
-# WeeklyActivityLog, HealthReport, ChatMessage, Notification) has a ForeignKey
-# or OneToOneField pointing to AUTH_USER_MODEL.
-#
-# In ALL views, every query filters by  user=request.user  so that:
-#   • User A can NEVER see User B's appointments, medicines, reports, chats, etc.
-#   • The Django session system handles authentication; passwords are hashed
-#     using PBKDF2-SHA256 by default — never stored in plain text.
-#   • get_object_or_404(Model, pk=pk, user=request.user) prevents URL-guessing
-#     attacks where a user tries to access another user's record by ID.
-# ─────────────────────────────────────────────────────────────────────────────
 
     @property
     def meta(self):

@@ -19,7 +19,8 @@ body {
   justify-content: center;
   padding: 32px 16px;
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -401,6 +402,35 @@ body {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+}
+
+/* ── Auth Meta Footer ───────────────────────────────────────── */
+.auth-meta-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #EFECE4;
+  text-align: center;
+  font-size: 0.77rem;
+  color: #5C6660;
+}
+
+.auth-contact-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.auth-meta-footer a {
+  color: #1B4332;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-meta-footer a:hover {
+  color: #D96B43;
+  text-decoration: underline;
 }
 
 /* ── Responsive ─────────────────────────────────────────────── */

@@ -1,7 +1,9 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 
 urlpatterns = [
+    path("favicon.ico", RedirectView.as_view(url="/static/images/favicon.svg", permanent=True), name="favicon"),
     # ── Authentication (Opening flow) ──────────────────────────────────────────
     path("login/", views.login_view, name="login"),
     path("register/", views.register_view, name="register"),
@@ -54,5 +56,6 @@ urlpatterns = [
     # ── Health Reports ──────────────────────────────────────────────────────────
     path("reports/", views.reports_view, name="reports"),
     path("reports/add/", views.add_report, name="add_report"),
+    path("reports/delete/", views.delete_report, name="delete_report"),
     path("reports/<str:report_id>/pdf/", views.report_pdf, name="report_pdf"),
 ]

@@ -1,10 +1,10 @@
 {% extends "healthmeate/auth_base.html" %}
 
 {% block title %}Login — HealthMate{% endblock %}
+{% block meta_description %}Sign in to HealthMate with your email or Google account to access your health dashboard, appointments, and medicine reminders.{% endblock %}
 
 {% block card_content %}
-{# ── Heart + ECG logo, matching reference image ── #}
-<div class="auth-logo-wrap" aria-hidden="true">
+<a href="{% url 'login' %}" class="auth-logo-wrap" aria-label="HealthMate Login">
   <svg viewBox="0 0 48 44" class="auth-heart-svg">
     <defs>
       <linearGradient id="authHeartGrad" x1="0" y1="0" x2="0" y2="1">
@@ -15,7 +15,7 @@
     <path d="M24 41C24 41 4 28.5 4 14.5C4 7.8 9.2 3 15.5 3C19.4 3 22.6 4.9 24 7.7C25.4 4.9 28.6 3 32.5 3C38.8 3 44 7.8 44 14.5C44 28.5 24 41 24 41Z" fill="url(#authHeartGrad)"/>
     <path d="M8 20H15L18.5 11L23 30L27.5 15L30.5 20H40" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-</div>
+</a>
 
 <h1 class="auth-heading">Welcome Back!</h1>
 <p class="auth-sub">Login to your account</p>
@@ -89,5 +89,4 @@
 <p class="auth-footer">
   Don't have an account? <a href="{% url 'register' %}">Register</a>
 </p>
-<p class="auth-brand-caption">HealthMate • Your Health, Our Care</p>
 {% endblock %}

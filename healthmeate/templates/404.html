@@ -1,0 +1,62 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page Not Found (404) — HealthMate</title>
+  <meta name="description" content="The HealthMate page you requested could not be found. Return to your dashboard, doctor booking, or AI health assistant.">
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}">
+</head>
+<body>
+  <div class="auth-bg-waves" aria-hidden="true">
+    <svg class="auth-wave-svg" viewBox="0 0 1440 260" preserveAspectRatio="none">
+      <path d="M0,160 C280,240 560,60 840,150 C1060,220 1280,90 1440,130 L1440,260 L0,260 Z" fill="rgba(255,255,255,0.22)"/>
+      <path d="M0,200 C360,120 700,260 1060,170 C1240,120 1360,180 1440,195 L1440,260 L0,260 Z" fill="rgba(255,255,255,0.14)"/>
+    </svg>
+  </div>
+
+  <main class="auth-card" style="max-width: 460px; text-align: center;">
+    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}" class="auth-logo-wrap" aria-label="HealthMate Home">
+      <svg viewBox="0 0 48 44" class="auth-heart-svg">
+        <defs>
+          <linearGradient id="errHeartGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2D6A4F"/>
+            <stop offset="100%" stop-color="#1B4332"/>
+          </linearGradient>
+        </defs>
+        <path d="M24 41C24 41 4 28.5 4 14.5C4 7.8 9.2 3 15.5 3C19.4 3 22.6 4.9 24 7.7C25.4 4.9 28.6 3 32.5 3C38.8 3 44 7.8 44 14.5C44 28.5 24 41 24 41Z" fill="url(#errHeartGrad)"/>
+        <path d="M8 20H15L18.5 11L23 30L27.5 15L30.5 20H40" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </a>
+
+    <div style="display:inline-block; padding:4px 14px; border-radius:999px; background:#FDF0EC; color:#B44320; font-size:0.82rem; font-weight:700; margin-bottom:10px;">
+      404 • Page Not Found
+    </div>
+    <h1 class="auth-heading">We couldn't find that page</h1>
+    <p class="auth-sub" style="margin-bottom:22px;">
+      The link may have moved or been mistyped. Jump back into your HealthMate care workspace below.
+    </p>
+
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}" class="auth-submit-btn" style="text-decoration:none; display:block;">
+        {% if request.user.is_authenticated %}Go to Health Dashboard{% else %}Go to Login{% endif %}
+      </a>
+      {% if request.user.is_authenticated %}
+        <a href="{% url 'dr_booking' %}" class="auth-google-btn">Book or Manage Appointments</a>
+      {% endif %}
+    </div>
+
+    <div class="auth-meta-footer">
+      <a href="tel:+919876543210">+91 98765 43210</a>
+      <span>•</span>
+      <a href="mailto:support@healthmate.app">support@healthmate.app</a>
+      <div style="margin-top:6px;">&copy; {% now "Y" %} HealthMate. Your Health, Our Care.</div>
+    </div>
+  </main>
+</body>
+</html>

@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Settings — HealthMate{% endblock %}
+{% block meta_description %}Update your HealthMate passport photo, personal profile, Google Calendar sync preferences, and account password.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -243,6 +244,17 @@
     .form-grid-2 {
       grid-template-columns: 1fr;
     }
+    .settings-header h1 {
+      font-size: 1.45rem;
+    }
+    .settings-card {
+      padding: 18px 16px;
+    }
+    .btn-row .btn-stone,
+    .btn-row .btn-terra,
+    .btn-row .btn-danger-soft {
+      flex: 1 1 auto;
+    }
   }
 </style>
 {% endblock %}
@@ -313,6 +325,26 @@
         {% endif %}
       </div>
 
+      <div class="google-status-box">
+        <div>
+          <strong style="display:block; font-size:0.92rem; color:#1F2421;">Google Calendar Sync</strong>
+          <span style="font-size:0.8rem; color:#5C6660;">
+            {% if calendar_tokens_active %}
+              Authorized &amp; syncing automatically
+            {% elif profile.google_access_token or profile.google_refresh_token %}
+              Authorized (sync paused)
+            {% else %}
+              Not connected to Google Calendar yet
+            {% endif %}
+          </span>
+        </div>
+        {% if calendar_tokens_active %}
+          <span class="status-chip connected">✓ Connected</span>
+        {% else %}
+          <span class="status-chip unlinked">Not Active</span>
+        {% endif %}
+      </div>
+
       <form method="post" action="{% url 'settings' %}">
         {% csrf_token %}
         <input type="hidden" name="action" value="preferences">
@@ -322,7 +354,12 @@
         </label>
         <div class="btn-row">
           <button type="submit" class="btn-stone">Save Preferences</button>
-          <a href="{% url 'google_calendar_connect' %}" class="btn-stone">Authorize Google Calendar</a>
+          <a href="{% url 'google_calendar_connect' %}?next={% url 'settings' %}" class="btn-stone">
+            {% if profile.google_access_token or profile.google_refresh_token %}Reconnect Calendar{% else %}Authorize Google Calendar{% endif %}
+          </a>
+          {% if profile.google_access_token or profile.google_refresh_token %}
+            <button type="submit" name="disconnect_calendar" value="1" class="btn-danger-soft">Disconnect</button>
+          {% endif %}
         </div>
       </form>
     </section>

@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Dashboard — HealthMate{% endblock %}
+{% block meta_description %}View your upcoming doctor appointments, daily medicine checklist, vitals, and recent lab reports on your HealthMate Dashboard.{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}">
@@ -16,17 +17,20 @@
 
   <form method="post" action="{% url 'toggle_calendar' %}">
     {% csrf_token %}
-    <button type="submit" class="calendar-pill calendar-pill-btn" title="Toggle calendar sync status" style="padding: 8px 14px; background: #ffffff; border: 1px solid #e2e8f0;">
+    <button type="submit" class="calendar-pill calendar-pill-btn" title="Toggle or connect Google Calendar sync">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <rect x="2" y="3" width="20" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
         <path d="M2 8.5h20" stroke="#1B4332" stroke-width="4"/>
         <text x="12" y="18" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1d4ed8" font-family="sans-serif">31</text>
       </svg>
-      {% if profile.google_calendar_connected %}
+      {% if calendar_tokens_active %}
         <span>Google Calendar Connected</span>
         <span class="status-pill status-active">✓ Active</span>
-      {% else %}
+      {% elif profile.google_access_token or profile.google_refresh_token %}
         <span>Google Calendar Paused</span>
+        <span class="status-pill status-slightly-high">Resume</span>
+      {% else %}
+        <span>Connect Google Calendar</span>
         <span class="status-pill status-slightly-high">Connect</span>
       {% endif %}
     </button>
@@ -290,6 +294,9 @@
 
       <label for="medTime">Scheduled Time</label>
       <input type="text" id="medTime" name="time_label" value="09:00 AM" required>
+
+      <label for="medDuration">Duration (days)</label>
+      <input type="number" id="medDuration" name="duration_days" value="7" min="1" max="90" required>
 
       <label for="medInstr">Instructions (Optional)</label>
       <input type="text" id="medInstr" name="instructions" placeholder="e.g., 1 Tab after breakfast">

@@ -1,10 +1,85 @@
 {% extends "healthmeate/base.html" %}
 {% load static %}
 
-{% block title %}Reports — HealthMate{% endblock %}
+{% block title %}Lab Reports &amp; Health Records — HealthMate{% endblock %}
+{% block meta_description %}Search, filter, upload, and download verified PDF lab reports and diagnostic summaries in HealthMate.{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}">
+  <style>
+    .reports-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .report-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .report-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid #E6E1D6;
+      background: #FAF8F5;
+      color: #1F2421;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .report-pill.active {
+      background: #1B4332;
+      border-color: #1B4332;
+      color: #FFFFFF;
+    }
+    .reports-search-form {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 340px;
+      min-width: 210px;
+    }
+    .reports-search-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 14px;
+      border: 1px solid #E6E1D6;
+      border-radius: 999px;
+      background: #FAF8F5;
+      font-size: 0.88rem;
+      color: #1F2421;
+      outline: none;
+    }
+    .reports-search-form input:focus {
+      border-color: #1B4332;
+      background: #FFFFFF;
+    }
+    .report-actions-cell {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      .reports-header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+      .reports-header-actions > * {
+        flex: 1 1 auto;
+        text-align: center;
+      }
+      .reports-search-form {
+        max-width: 100%;
+        width: 100%;
+        min-width: 0;
+      }
+    }
+  </style>
 {% endblock %}
 
 {% block content %}
@@ -13,13 +88,30 @@
     <h1 class="welcome-title">Health Records &amp; Lab Reports</h1>
     <p class="welcome-sub">Review diagnostic summaries and download verified PDF reports.</p>
   </div>
-  <div style="display:flex; gap:8px;">
-    <button type="button" class="btn-primary-sm" data-modal-open="addReportModal">+ Add Report</button>
+  <div class="reports-header-actions" style="display:flex; gap:8px;">
+    <button type="button" class="btn-primary-sm" data-modal-open="addReportModal">+ Upload New Report</button>
     <a href="{% url 'dashboard' %}" class="btn-outline-sm">Back to Dashboard</a>
   </div>
 </div>
 
 <div class="dash-card">
+  <div class="reports-toolbar">
+    <div class="report-filter-pills">
+      {% for st in status_choices %}
+        <a
+          href="?status={{ st|urlencode }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}"
+          class="report-pill {% if selected_status == st %}active{% endif %}"
+        >{{ st }}</a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="{% url 'reports' %}" class="reports-search-form">
+      <input type="hidden" name="status" value="{{ selected_status }}">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Search lab reports...">
+      <button type="submit" class="btn-primary-sm" style="border-radius:999px;">Search</button>
+    </form>
+  </div>
+
   <div class="card-head">
     <div class="card-head-left">
       <span class="card-icon-svg">
@@ -48,11 +140,19 @@
               </span>
             </td>
             <td class="report-link-col">
-              <a href="{% url 'report_pdf' report.slug %}" target="_blank" class="btn-primary-sm">View PDF</a>
+              <div class="report-actions-cell">
+                <a href="{% url 'report_pdf' report.slug %}" target="_blank" class="btn-primary-sm">View PDF</a>
+                <a href="{% url 'report_pdf' report.slug %}?download=1" class="btn-outline-sm">Download</a>
+                <form method="post" action="{% url 'delete_report' %}" style="margin:0;">
+                  {% csrf_token %}
+                  <input type="hidden" name="report_id" value="{{ report.id }}">
+                  <button type="submit" class="med-del-btn" title="Delete report" aria-label="Delete {{ report.name }}">&times;</button>
+                </form>
+              </div>
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted-note">No lab reports added yet.</td></tr>
+          <tr><td colspan="5" class="muted-note">No lab reports match your filters.</td></tr>
         {% endfor %}
       </tbody>
     </table>

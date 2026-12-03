@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}My Profile — HealthMate{% endblock %}
+{% block meta_description %}Manage your HealthMate personal information, medical conditions, emergency contacts, and appointment history.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -139,30 +140,51 @@
     background: #D8F3DC; border: 1px solid #B7E4C7; border-radius: 12px;
     padding: 14px 18px; margin-bottom: 20px; font-size: 0.87rem; color: #1B4332;
   }
+  @media (max-width: 640px) {
+    .profile-hero {
+      flex-direction: column;
+      text-align: center;
+      padding: 22px 16px;
+      gap: 14px;
+    }
+    .profile-hero-badges {
+      justify-content: center;
+    }
+    .profile-card {
+      padding: 18px 16px;
+    }
+    .profile-tab-btn {
+      padding: 8px 12px;
+      font-size: 0.82rem;
+    }
+    .data-row,
+    .appt-mini-row {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="page-content" style="max-width: 860px; margin: 0 auto;">
 
-  {% if messages %}
-    {% for message in messages %}
-      <div class="alert-msg {{ message.tags }}">{{ message }}</div>
-    {% endfor %}
-  {% endif %}
-
   {# ── Profile Hero Card ── #}
   <div class="profile-hero">
-    <div class="profile-avatar-circle">{{ profile.initials }}</div>
+    {% if profile.photo_url %}
+      <img src="{{ profile.photo_url }}" alt="{{ profile.display_name }}" class="profile-avatar-circle" style="object-fit:cover;" referrerpolicy="no-referrer">
+    {% else %}
+      <div class="profile-avatar-circle">{{ profile.initials }}</div>
+    {% endif %}
     <div class="profile-hero-info">
       <h2>{{ profile.display_name }}</h2>
-      <p>{{ user.email }}</p>
+      <p><a href="mailto:{{ user.email }}" style="color:#FFFFFF; text-decoration:underline;">{{ user.email }}</a></p>
       <div class="profile-hero-badges">
         {% if profile.blood_group %}<span>🩸 {{ profile.blood_group }}</span>{% endif %}
         {% if profile.gender %}<span>{{ profile.gender }}</span>{% endif %}
         {% if profile.age %}<span>Age {{ profile.age }}</span>{% endif %}
         {% if profile.bmi %}<span>BMI {{ profile.bmi }} ({{ profile.bmi_label }})</span>{% endif %}
-        {% if profile.phone %}<span>📞 {{ profile.phone }}</span>{% endif %}
+        {% if profile.phone %}<span><a href="tel:{{ profile.phone|cut:' ' }}" style="color:#FFFFFF; text-decoration:none;">📞 {{ profile.phone }}</a></span>{% endif %}
       </div>
     </div>
   </div>
@@ -216,7 +238,7 @@
         <br>
         <div class="data-row">
           <span class="data-row-label">Email (login)</span>
-          <span class="data-row-val">{{ user.email }}</span>
+          <span class="data-row-val"><a href="mailto:{{ user.email }}" style="color:#1B4332; text-decoration:none;">{{ user.email }}</a></span>
         </div>
         <div class="data-row">
           <span class="data-row-label">Account created</span>
@@ -283,7 +305,7 @@
       <h3>📊 Today's Vitals (from Dashboard)</h3>
       <div class="data-row">
         <span class="data-row-label">Heart Rate</span>
-        <span class="data-row-val">{{ profile.heart_rate }} bpm • {{ profile.heart_rate_status }}</span>
+        <span class="data-row-val">{{ profile.heart_rate|default:"--" }} bpm • {{ profile.heart_rate_status }}</span>
       </div>
       <div class="data-row">
         <span class="data-row-label">Steps Today</span>
@@ -393,10 +415,12 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="change_password">
         <div class="form-grid single">
-          <div class="form-field">
-            <label>Current Password</label>
-            <input type="password" name="current_password" placeholder="Enter current password" required autocomplete="current-password">
-          </div>
+          {% if has_usable_password %}
+            <div class="form-field">
+              <label>Current Password</label>
+              <input type="password" name="current_password" placeholder="Enter current password" required autocomplete="current-password">
+            </div>
+          {% endif %}
           <div class="form-field">
             <label>New Password</label>
             <input type="password" name="new_password" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password">
@@ -415,7 +439,7 @@
       <h3>🛡️ Account Security Summary</h3>
       <div class="data-row">
         <span class="data-row-label">Account Email</span>
-        <span class="data-row-val">{{ user.email }}</span>
+        <span class="data-row-val"><a href="mailto:{{ user.email }}" style="color:#1B4332; text-decoration:none;">{{ user.email }}</a></span>
       </div>
       <div class="data-row">
         <span class="data-row-label">Username</span>

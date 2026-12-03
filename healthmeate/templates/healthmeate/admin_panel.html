@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Admin Panel — HealthMate{% endblock %}
+{% block meta_description %}HealthMate Administrator Dashboard for user management, OAuth connection tracking, and system activity oversight.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -300,6 +301,22 @@
     .kpi-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .admin-header h1 {
+      font-size: 1.45rem;
+    }
+    .admin-search-form {
+      max-width: 100%;
+      width: 100%;
+      min-width: 0;
+    }
+    .users-card {
+      padding: 14px 12px;
+    }
+  }
+  @media (max-width: 400px) {
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 {% endblock %}
@@ -311,7 +328,7 @@
     <p>Live user directory, Google OAuth &amp; Calendar sync status, and activity overview from MySQL.</p>
   </div>
   <div class="admin-actions-top">
-    <a href="/admin/" class="btn-admin-outline" target="_blank" rel="noopener">Django Admin (/admin/)</a>
+    <a href="{% url 'admin:index' %}" class="btn-admin-outline" target="_blank" rel="noopener">Django Admin</a>
     <a href="{% url 'dashboard' %}" class="btn-admin-outline">My Health Dashboard</a>
   </div>
 </div>
@@ -391,7 +408,11 @@
                 {% endif %}
                 <div>
                   <strong style="display:block; color:#1F2421;">{{ row.full_name }}</strong>
-                  <span style="font-size:0.78rem; color:#5C6660;">{{ row.user.email|default:row.user.username }}</span>
+                  {% if row.user.email %}
+                    <a href="mailto:{{ row.user.email }}" style="font-size:0.78rem; color:#1B4332; text-decoration:none;">{{ row.user.email }}</a>
+                  {% else %}
+                    <span style="font-size:0.78rem; color:#5C6660;">{{ row.user.username }}</span>
+                  {% endif %}
                 </div>
               </div>
             </td>
@@ -417,7 +438,7 @@
               {% endif %}
             </td>
             <td style="font-size:0.8rem; color:#5C6660;">
-              <div>Phone: {{ row.phone|default:"—" }}</div>
+              <div>Phone: {% if row.phone %}<a href="tel:{{ row.phone|cut:' ' }}" style="color:#1B4332; text-decoration:none;">{{ row.phone }}</a>{% else %}—{% endif %}</div>
               <div>Gender: {{ row.gender|default:"—" }} • Blood: {{ row.blood_group|default:"—" }}</div>
             </td>
             <td>

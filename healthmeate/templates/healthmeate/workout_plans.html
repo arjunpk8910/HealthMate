@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Workout Plans — HealthMate{% endblock %}
+{% block meta_description %}Track your daily cardio, strength, walking, mindfulness, and custom workout routines alongside your weekly streak.{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/workout-style.css' %}">
@@ -38,13 +39,11 @@
     <article class="routine-card">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <h2 class="routine-title">{{ routine.title }}</h2>
-        {% if routine.category == "Custom" %}
-          <form method="post" action="{% url 'delete_workout' %}">
-            {% csrf_token %}
-            <input type="hidden" name="routine_id" value="{{ routine.id }}">
-            <button type="submit" title="Delete custom routine" style="background:transparent; border:none; color:#94a3b8; cursor:pointer; font-size:1.1rem; line-height:1;">&times;</button>
-          </form>
-        {% endif %}
+        <form method="post" action="{% url 'delete_workout' %}">
+          {% csrf_token %}
+          <input type="hidden" name="routine_id" value="{{ routine.id }}">
+          <button type="submit" title="Delete routine" aria-label="Delete {{ routine.title }}" style="background:transparent; border:none; color:#94a3b8; cursor:pointer; font-size:1.25rem; line-height:1; padding:2px 6px;">&times;</button>
+        </form>
       </div>
       <p class="routine-meta">{{ routine.meta }}</p>
 

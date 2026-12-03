@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Dr Booking — HealthMate{% endblock %}
+{% block meta_description %}Search specialists by specialty or location and book video consultations or in-clinic doctor visits with HealthMate.{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/booking-style.css' %}">
@@ -226,13 +227,24 @@
 
         {% if upcoming_bookings|length > 1 %}
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9;">
-            <div class="small-muted" style="font-weight: 600; margin-bottom: 4px;">
+            <div class="small-muted" style="font-weight: 600; margin-bottom: 6px;">
               Other scheduled ({{ upcoming_bookings|length|add:"-1" }})
             </div>
             {% for extra in upcoming_bookings %}
               {% if extra.id != booking.id %}
-                <div class="small-muted" style="font-size: 0.78rem; margin-bottom: 3px;">
-                  • {{ extra.doctor.name }} — {{ extra.date_display }}
+                <div class="extra-booking-row">
+                  <div class="small-muted" style="font-size: 0.78rem;">
+                    <strong>{{ extra.doctor.name }}</strong> • {{ extra.date_display }} at {{ extra.time_display }}
+                  </div>
+                  <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                    <a href="{% url 'appointment_ics' extra.id %}" class="btn-doc-outline" style="padding:3px 8px; font-size:0.72rem;">.ics</a>
+                    <a href="{{ extra.google_calendar_url }}" target="_blank" rel="noopener" class="btn-doc-outline" style="padding:3px 8px; font-size:0.72rem;">Cal</a>
+                    <form method="post" action="{% url 'cancel_booking' %}" style="margin:0;">
+                      {% csrf_token %}
+                      <input type="hidden" name="appointment_id" value="{{ extra.id }}">
+                      <button type="submit" class="btn-doc-outline" style="padding:3px 8px; font-size:0.72rem; color:#B44320; border-color:#F4C4B4;">Cancel</button>
+                    </form>
+                  </div>
                 </div>
               {% endif %}
             {% endfor %}
@@ -252,8 +264,9 @@
         </div>
         <div>
           <h3>Need Help?</h3>
-          <p>Call us at</p>
-          <strong>+91 98765 43210</strong>
+          <p>Call or email us</p>
+          <a href="tel:+919876543210" style="display:block; font-size:0.88rem; font-weight:700; color:#1F2421; text-decoration:none;">+91 98765 43210</a>
+          <a href="mailto:support@healthmate.app" style="display:block; font-size:0.78rem; font-weight:600; color:#1B4332; text-decoration:none; margin-top:2px;">support@healthmate.app</a>
         </div>
       </div>
 
@@ -315,6 +328,9 @@
         <option value="Video Consult">Video Consult</option>
         <option value="In-Clinic Visit">In-Clinic Visit</option>
       </select>
+
+      <label for="visitReason">Reason / Symptoms (Optional)</label>
+      <input type="text" id="visitReason" name="reason" maxlength="255" placeholder="e.g., Follow-up consultation, fever check">
 
       <div class="modal-actions-row">
         <button type="button" class="btn-doc-outline" data-close-modal>Cancel</button>
