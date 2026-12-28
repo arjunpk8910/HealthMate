@@ -1,0 +1,205 @@
+{% load static %}
+{% for item in chat_history %}
+  {% if item.role == "assistant" %}
+    <div data-id="{{ item.id }}" class="msg-row bot-row">
+      <div class="msg-bot-avatar" aria-hidden="true">
+        <svg viewBox="0 0 32 30" width="18" height="16">
+          <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="var(--green-icon)"/>
+          <path d="M6 13.5H10.5L13 8L15.8 19.5L18.5 11L20.5 13.5H26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="msg-col">
+        {% if item.msg_type == "welcome_options" %}
+          <div class="bot-bubble js-format-bot">{{ item.text }}</div>
+          <div class="msg-time">{{ item.time_label }}</div>
+        {% elif item.msg_type == "extracted_schedule" %}
+          <div class="extracted-card">
+            <div class="extracted-head">
+              <div class="cal31-badge">
+                <div class="cal31-top"></div>
+                <span>31</span>
+              </div>
+              <div>
+                <h3>Extracted Prescription Schedule</h3>
+                <p>AI extracted from {{ item.payload_json.source_file|default:item.file_name }} (preview — not saved yet)</p>
+              </div>
+            </div>
+
+            <ol class="rx-list">
+              {% for med in item.payload_json.items %}
+                <li>
+                  <strong>{{ forloop.counter }}. {{ med.name }}</strong>
+                  <span>{{ med.details }}</span>
+                  {% if med.unclear %}
+                    <span class="rx-unclear-flag">⚠ Please verify: {{ med.unclear_note|default:"Unclear field — double-check before confirming" }}</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ol>
+
+            {% if item.payload_json.status == "cancelled" %}
+              <div class="rx-status-pill rx-status-cancelled">✕ Cancelled — no reminders were saved</div>
+            {% elif item.payload_json.status == "confirmed" or item.payload_json.synced %}
+              <div class="rx-status-pill rx-status-confirmed">
+                {% if item.payload_json.synced %}
+                  ✓ Saved &amp; synced to your personal Google Calendar
+                {% else %}
+                  ✓ Saved to Today's Schedule (connect Google Calendar below for native alarms)
+                {% endif %}
+              </div>
+            {% else %}
+              <div class="rx-sync-note">
+                <span>🗓️</span>
+                <span>Review above, then click <strong>Confirm &amp; Set Reminders</strong> (or reply <strong>Yes</strong> / <strong>Cancel</strong>).</span>
+              </div>
+
+              <div class="rx-actions">
+                <form method="post" action="{% url 'sync_prescription_calendar' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="message_id" value="{{ item.id }}">
+                  <button type="submit" class="btn-sync-cal">
+                    Confirm &amp; Set Reminders
+                  </button>
+                </form>
+                <button
+                  type="button"
+                  class="btn-edit-rx js-open-edit-rx"
+                  data-msg-id="{{ item.id }}"
+                  data-items='{{ item.payload_json.items|escapejs }}'
+                >
+                  Edit Details
+                </button>
+                <form method="post" action="{% url 'cancel_prescription_reminders' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="message_id" value="{{ item.id }}">
+                  <button type="submit" class="btn-cancel-rx">
+                    Cancel
+                  </button>
+                </form>
+                <div class="rx-edit-payload" id="rx-payload-{{ item.id }}" hidden>
+                  {% for med in item.payload_json.items %}
+                    <div
+                      class="rx-payload-row"
+                      data-name="{{ med.name }}"
+                      data-dose="{{ med.dose|default:'Daily Dose' }}"
+                      data-time="{{ med.time_label|default:'08:00 AM' }}"
+                      data-duration="{{ med.duration_days|default:7 }}"
+                      data-instructions="{{ med.instructions|default:med.details }}"
+                    ></div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </div>
+          <div class="msg-time">{{ item.time_label }}</div>
+        {% elif item.msg_type == "calendar_connect_prompt" %}
+          <div class="bot-bubble js-format-bot">{{ item.text }}</div>
+          <div class="rx-connect-bar">
+            <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}" class="btn-sync-cal" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+              🗓️ Connect Google Calendar &amp; Sync
+            </a>
+          </div>
+          <div class="msg-time">{{ item.time_label }}</div>
+        {% elif item.assessment %}
+          <section class="bot-bubble assessment-card">
+            <strong>{{ item.assessment.symptoms|join:" · "|default:"Urgent care" }}</strong>
+            {% if item.assessment.urgent %}<p>{{ item.text }}</p>{% endif %}
+            <p class="assessment-warning">{{ item.assessment.red_flags }}</p>
+            {% if item.assessment.conditions %}
+              <strong>Possible causes</strong>
+              <ul>
+                {% for condition in item.assessment.conditions %}<li>{{ condition }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if not item.assessment.urgent %}
+              <p class="assessment-disclaimer">This analysis is based solely on the symptoms provided and is not a diagnostic. If symptoms persist or worsen, please consult a healthcare professional directly.</p>
+              {% if item.assessment.follow_up_only %}
+                <details>
+                  <summary>Follow-up care after urgent medical assessment</summary>
+              {% endif %}
+              <p>Recommended specialty · <strong>{{ item.assessment.recommended_specialty }}</strong></p>
+              {% with doctor=item.assessment.doctor %}
+                {% if doctor %}
+                  {% if doctor.fallback %}<p>No matching specialist is available. A general physician can help you decide what to do next.</p>{% endif %}
+                  <div class="assessment-doctor">
+                    <strong>{{ doctor.name }}</strong> · {{ doctor.specialty }}
+                    {% if doctor.hospital %}<div>{{ doctor.hospital }}</div>{% endif %}
+                    {% if doctor.experience %}<div>{{ doctor.experience }} experience · ₹{{ doctor.fee_inr }}</div>{% endif %}
+                    <a class="assessment-action" href="{{ doctor.booking_url }}">Book Appointment with {{ doctor.name }}</a>
+                  </div>
+                {% else %}
+                  <p>No matching specialist or general physician is currently available.</p>
+                {% endif %}
+              {% endwith %}
+              {% if item.assessment.follow_up_only %}</details>{% endif %}
+            {% endif %}
+          </section>
+          <div class="msg-time">{{ item.time_label }}</div>
+        {% else %}
+          <div class="bot-bubble js-format-bot">{{ item.text }}</div>
+          <div class="msg-time">{{ item.time_label }}</div>
+        {% endif %}
+
+        {% if forloop.last and item.choices %}
+          <fieldset class="symptom-picker">
+            <legend>What are you experiencing?</legend>
+            <div class="symptom-options">
+              {% for choice in item.choices %}
+                <label><input type="checkbox" name="symptoms" value="{{ choice }}"> {{ choice }}</label>
+              {% endfor %}
+            </div>
+            <button type="button" class="assessment-action js-analyze" disabled>Analyze Symptoms</button>
+          </fieldset>
+        {% elif forloop.last %}
+          <div class="quick-options-card">
+            {% for suggestion in item.suggestions %}
+              <button type="button" class="quick-option-btn follow-up js-quick-prompt" data-prompt="{{ suggestion }}">{{ suggestion }}</button>
+            {% endfor %}
+            <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="Symptom Assessment">
+              Symptom Assessment
+            </button>
+            <button type="button" class="quick-option-btn js-quick-upload js-quick-prompt" data-prompt="Upload Prescription (Auto-Set Alarms)">
+              Upload Prescription (Auto-Set Alarms)
+            </button>
+            <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="Upcoming Reminders & Schedule">
+              Upcoming Reminders &amp; Schedule
+            </button>
+            <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="Book or Manage Doctor Appointment">
+              Book or Manage Doctor Appointment
+            </button>
+            <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="View Health Records & Reports">
+              View Health Records &amp; Reports
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div data-id="{{ item.id }}" class="msg-row user-row">
+      <div class="msg-col user-col">
+        {% if item.msg_type == "prescription_upload" %}
+          <div class="user-upload-card">
+            <div class="rx-file-preview">
+              {% if item.is_image|default:True and item.file_url and '.pdf' not in item.file_url|lower %}
+                <img src="{{ item.file_url }}" alt="{{ item.file_name }}" class="rx-thumb">
+              {% elif item.file_preview %}
+                <img src="{% static item.file_preview %}" alt="{{ item.file_name }}" class="rx-thumb">
+              {% else %}
+                <div class="rx-thumb rx-pdf-thumb" aria-hidden="true">PDF</div>
+              {% endif %}
+              <div>
+                <div class="rx-file-name">{{ item.file_name }}</div>
+                <div class="rx-file-size">{{ item.file_size }} • Uploaded 📎</div>
+              </div>
+            </div>
+            <p class="user-upload-text">{{ item.text }}</p>
+          </div>
+        {% else %}
+          <div class="user-bubble">{{ item.text }}</div>
+        {% endif %}
+        <div class="msg-time right">{{ item.time_label }}</div>
+      </div>
+    </div>
+  {% endif %}
+{% endfor %}

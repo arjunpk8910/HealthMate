@@ -10,13 +10,13 @@
 .welcome-title {
   font-size: 1.85rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   letter-spacing: -0.02em;
 }
 
 .welcome-sub {
   font-size: 0.94rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-top: 2px;
 }
 
@@ -24,13 +24,13 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  background-color: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 8px 14px;
   font-size: 0.87rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
   box-shadow: 0 3px 12px rgba(31, 36, 33, 0.04);
 }
 
@@ -45,13 +45,13 @@
 
 .status-active,
 .status-normal {
-  background-color: #D8F3DC;
-  color: #1B4332;
+  background-color: var(--green-soft);
+  color: var(--brand);
 }
 
 .status-slightly-high {
-  background-color: #FDF0EC;
-  color: #B44320;
+  background-color: var(--danger-soft);
+  color: var(--danger);
 }
 
 /* Top Grid */
@@ -62,8 +62,8 @@
 }
 
 .dash-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 20px 22px;
   box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
@@ -105,7 +105,7 @@
 .med-del-btn {
   background: transparent;
   border: none;
-  color: #8A928C;
+  color: var(--placeholder);
   font-size: 1.05rem;
   cursor: pointer;
   padding: 2px 6px;
@@ -113,8 +113,8 @@
 }
 
 .med-del-btn:hover {
-  background: #FDF0EC;
-  color: #B44320;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .dash-modal-form {
@@ -126,39 +126,39 @@
 .dash-modal-form label {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .dash-modal-form input {
   padding: 9px 12px;
-  border: 1px solid #E6E1D6;
+  border: 1px solid var(--line);
   border-radius: 10px;
   font-size: 0.92rem;
-  background: #FAF8F5;
-  color: #1F2421;
+  background: var(--page);
+  color: var(--ink);
   outline: none;
 }
 
 .dash-modal-form input:focus {
-  border-color: #1B4332;
-  background: #FFFFFF;
+  border-color: var(--brand);
+  background: var(--surface);
 }
 
 .calendar-pill-btn {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   cursor: pointer;
   padding: 8px 14px;
 }
 
 .calendar-pill-btn:hover {
-  border-color: #1B4332;
+  border-color: var(--brand);
 }
 
 .card-head h3 {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .card-icon-svg {
@@ -179,25 +179,25 @@
   height: 92px;
   border-radius: 14px;
   object-fit: cover;
-  background-color: #EFECE4;
+  background-color: var(--subtle);
   flex-shrink: 0;
 }
 
 .appt-doctor {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .appt-specialty {
   font-size: 0.88rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-bottom: 4px;
 }
 
 .appt-meta {
   font-size: 0.88rem;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .appt-actions {
@@ -222,25 +222,25 @@
 }
 
 .btn-primary-sm {
-  background-color: #D96B43;
-  color: #FFFFFF;
-  border: 1px solid #D96B43;
+  background-color: var(--action);
+  color: var(--on-solid);
+  border: 1px solid var(--action);
 }
 
 .btn-primary-sm:hover {
-  background-color: #C45932;
-  border-color: #C45932;
+  background-color: var(--action-hover);
+  border-color: var(--action-hover);
 }
 
 .btn-outline-sm {
-  background-color: #FFFFFF;
-  color: #1F2421;
-  border: 1px solid #E6E1D6;
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .btn-outline-sm:hover {
-  background-color: #FAF8F5;
-  border-color: #1B4332;
+  background-color: var(--page);
+  border-color: var(--brand);
 }
 
 .empty-booking-box {
@@ -249,7 +249,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 0;
-  color: #5C6660;
+  color: var(--muted);
   font-size: 0.92rem;
 }
 
@@ -270,7 +270,7 @@
 .med-row input[type="checkbox"] {
   width: 19px;
   height: 19px;
-  accent-color: #1B4332;
+  accent-color: var(--brand);
   margin-top: 2px;
   flex-shrink: 0;
   cursor: pointer;
@@ -279,25 +279,25 @@
 .med-name {
   font-size: 0.96rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .med-sub {
   font-size: 0.81rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .med-footer-note {
   margin-top: 14px;
   font-size: 0.81rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 /* Health Metrics */
 .section-title {
   font-size: 1.08rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   margin: 20px 0 12px;
 }
 
@@ -308,8 +308,8 @@
 }
 
 .metric-box {
-  background-color: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 16px 18px;
   display: flex;
@@ -329,15 +329,15 @@
 }
 
 .icon-heart {
-  background-color: #FDF0EC;
+  background-color: var(--danger-soft);
 }
 
 .icon-steps {
-  background-color: #D8F3DC;
+  background-color: var(--green-soft);
 }
 
 .icon-sleep {
-  background-color: #EFECE4;
+  background-color: var(--subtle);
 }
 
 .metric-info {
@@ -347,33 +347,33 @@
 
 .metric-label {
   font-size: 0.85rem;
-  color: #5C6660;
+  color: var(--muted);
   font-weight: 500;
 }
 
 .metric-num {
   font-size: 1.42rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   line-height: 1.25;
 }
 
 .metric-num span {
   font-size: 0.9rem;
   font-weight: 500;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .metric-note {
   font-size: 0.8rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .steps-ring {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: conic-gradient(#1B4332 var(--progress, 223deg), #E6E1D6 0deg);
+  background: conic-gradient(var(--brand) var(--progress, 223deg), var(--line) 0deg);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   flex-shrink: 0;
@@ -395,7 +395,7 @@
 
 .reports-table td {
   padding: 13px 10px;
-  border-bottom: 1px solid #EFECE4;
+  border-bottom: 1px solid var(--subtle);
   font-size: 0.92rem;
   vertical-align: middle;
 }
@@ -406,12 +406,12 @@
 
 .report-name {
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .report-date,
 .report-provider {
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .report-link-col {
@@ -419,7 +419,7 @@
 }
 
 .view-pdf-link {
-  color: #D96B43;
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
@@ -434,12 +434,12 @@
   flex-direction: column;
   gap: 8px;
   font-size: 0.92rem;
-  color: #1F2421;
+  color: var(--ink);
   margin-bottom: 18px;
 }
 
 .muted-note {
-  color: #5C6660;
+  color: var(--muted);
   font-size: 0.84rem;
 }
 

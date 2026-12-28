@@ -17,12 +17,12 @@
   .admin-header h1 {
     font-size: 1.85rem;
     font-weight: 700;
-    color: #1F2421;
+    color: var(--ink);
     letter-spacing: -0.02em;
   }
   .admin-header p {
     font-size: 0.94rem;
-    color: #5C6660;
+    color: var(--muted);
     margin-top: 2px;
   }
   .admin-actions-top {
@@ -31,9 +31,9 @@
     flex-wrap: wrap;
   }
   .btn-admin-outline {
-    background: #FFFFFF;
-    color: #1F2421;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 9px 15px;
     font-size: 0.86rem;
@@ -42,8 +42,8 @@
     cursor: pointer;
   }
   .btn-admin-outline:hover {
-    background: #FAF8F5;
-    border-color: #1B4332;
+    background: var(--page);
+    border-color: var(--brand);
   }
 
   /* KPI Grid */
@@ -54,8 +54,8 @@
     margin-bottom: 20px;
   }
   .kpi-card {
-    background: #FFFFFF;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 16px;
     padding: 18px;
     box-shadow: 0 5px 16px rgba(31, 36, 33, 0.04);
@@ -66,29 +66,29 @@
   .kpi-label {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #5C6660;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
   .kpi-value {
     font-size: 1.9rem;
     font-weight: 800;
-    color: #1F2421;
+    color: var(--ink);
     line-height: 1.1;
   }
   .kpi-sub {
     font-size: 0.78rem;
-    color: #5C6660;
+    color: var(--muted);
   }
   .kpi-card.highlight {
-    border-color: #B7E4C7;
-    background: #F4FBF6;
+    border-color: var(--green-line);
+    background: var(--green-tint);
   }
 
   /* Toolbar: Filter Tabs + Search */
   .admin-toolbar {
-    background: #FFFFFF;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 16px;
     padding: 14px 18px;
     display: flex;
@@ -106,21 +106,21 @@
   .filter-tab {
     padding: 7px 14px;
     border-radius: 999px;
-    border: 1px solid #E6E1D6;
-    background: #FAF8F5;
-    color: #1F2421;
+    border: 1px solid var(--line);
+    background: var(--page);
+    color: var(--ink);
     font-size: 0.84rem;
     font-weight: 600;
     text-decoration: none;
     transition: all 0.15s ease;
   }
   .filter-tab:hover {
-    border-color: #1B4332;
+    border-color: var(--brand);
   }
   .filter-tab.active {
-    background: #1B4332;
-    border-color: #1B4332;
-    color: #FFFFFF;
+    background: var(--green-solid);
+    border-color: var(--brand);
+    color: var(--on-solid);
   }
   .admin-search-form {
     display: flex;
@@ -133,20 +133,20 @@
   .admin-search-form input {
     flex: 1;
     padding: 8px 14px;
-    border: 1px solid #E6E1D6;
+    border: 1px solid var(--line);
     border-radius: 999px;
-    background: #FAF8F5;
+    background: var(--page);
     font-size: 0.88rem;
-    color: #1F2421;
+    color: var(--ink);
     outline: none;
   }
   .admin-search-form input:focus {
-    border-color: #1B4332;
-    background: #FFFFFF;
+    border-color: var(--brand);
+    background: var(--surface);
   }
   .btn-terra-sm {
-    background: #D96B43;
-    color: #FFFFFF;
+    background: var(--action);
+    color: var(--on-solid);
     border: none;
     border-radius: 999px;
     padding: 8px 16px;
@@ -155,13 +155,13 @@
     cursor: pointer;
   }
   .btn-terra-sm:hover {
-    background: #C45932;
+    background: var(--action-hover);
   }
 
   /* Users Table */
   .users-card {
-    background: #FFFFFF;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 18px;
     padding: 18px 20px;
     box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
@@ -178,17 +178,17 @@
     text-align: left;
     font-size: 0.76rem;
     font-weight: 700;
-    color: #5C6660;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 10px 10px 12px;
-    border-bottom: 1.5px solid #EFECE4;
+    border-bottom: 1.5px solid var(--subtle);
   }
   .users-table td {
     padding: 13px 10px;
-    border-bottom: 1px solid #EFECE4;
+    border-bottom: 1px solid var(--subtle);
     font-size: 0.86rem;
-    color: #1F2421;
+    color: var(--ink);
     vertical-align: middle;
   }
   .users-table tr:last-child td {
@@ -204,15 +204,15 @@
     height: 36px;
     border-radius: 50%;
     object-fit: cover;
-    border: 1.5px solid #E6E1D6;
+    border: 1.5px solid var(--line);
     flex-shrink: 0;
   }
   .user-mini-initials {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #1B4332;
-    color: #FFFFFF;
+    background: var(--green-solid);
+    color: var(--on-solid);
     font-size: 0.78rem;
     font-weight: 700;
     display: flex;
@@ -230,40 +230,40 @@
     white-space: nowrap;
   }
   .badge-google {
-    background: #D8F3DC;
-    color: #1B4332;
+    background: var(--green-soft);
+    color: var(--brand);
   }
   .badge-email {
-    background: #EFECE4;
-    color: #5C6660;
+    background: var(--subtle);
+    color: var(--muted);
   }
   .badge-synced {
-    background: #D8F3DC;
-    color: #1B4332;
+    background: var(--green-soft);
+    color: var(--brand);
   }
   .badge-unsynced {
-    background: #FAF8F5;
-    color: #5C6660;
-    border: 1px solid #E6E1D6;
+    background: var(--page);
+    color: var(--muted);
+    border: 1px solid var(--line);
   }
   .badge-active {
-    background: #D8F3DC;
-    color: #1B4332;
+    background: var(--green-soft);
+    color: var(--brand);
   }
   .badge-inactive {
-    background: #FDF0EC;
-    color: #B44320;
+    background: var(--danger-soft);
+    color: var(--danger);
   }
   .activity-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
     font-size: 0.76rem;
-    color: #5C6660;
+    color: var(--muted);
   }
   .activity-chips span {
-    background: #FAF8F5;
-    border: 1px solid #E6E1D6;
+    background: var(--page);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 2px 6px;
   }
@@ -278,18 +278,18 @@
     font-size: 0.77rem;
     font-weight: 600;
     cursor: pointer;
-    border: 1px solid #E6E1D6;
-    background: #FFFFFF;
-    color: #1F2421;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
   }
   .btn-xs:hover {
-    background: #FAF8F5;
-    border-color: #1B4332;
+    background: var(--page);
+    border-color: var(--brand);
   }
   .btn-xs.danger {
-    background: #FDF0EC;
-    color: #B44320;
-    border-color: #F4C4B4;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: var(--danger-line);
   }
 
   @media (max-width: 1200px) {
@@ -407,11 +407,11 @@
                   <span class="user-mini-initials">{{ row.initials }}</span>
                 {% endif %}
                 <div>
-                  <strong style="display:block; color:#1F2421;">{{ row.full_name }}</strong>
+                  <strong style="display:block; color:var(--ink);">{{ row.full_name }}</strong>
                   {% if row.user.email %}
-                    <a href="mailto:{{ row.user.email }}" style="font-size:0.78rem; color:#1B4332; text-decoration:none;">{{ row.user.email }}</a>
+                    <a href="mailto:{{ row.user.email }}" style="font-size:0.78rem; color:var(--brand); text-decoration:none;">{{ row.user.email }}</a>
                   {% else %}
-                    <span style="font-size:0.78rem; color:#5C6660;">{{ row.user.username }}</span>
+                    <span style="font-size:0.78rem; color:var(--muted);">{{ row.user.username }}</span>
                   {% endif %}
                 </div>
               </div>
@@ -437,8 +437,8 @@
                 <span class="badge badge-inactive">Inactive</span>
               {% endif %}
             </td>
-            <td style="font-size:0.8rem; color:#5C6660;">
-              <div>Phone: {% if row.phone %}<a href="tel:{{ row.phone|cut:' ' }}" style="color:#1B4332; text-decoration:none;">{{ row.phone }}</a>{% else %}—{% endif %}</div>
+            <td style="font-size:0.8rem; color:var(--muted);">
+              <div>Phone: {% if row.phone %}<a href="tel:{{ row.phone|cut:' ' }}" style="color:var(--brand); text-decoration:none;">{{ row.phone }}</a>{% else %}—{% endif %}</div>
               <div>Gender: {{ row.gender|default:"—" }} • Blood: {{ row.blood_group|default:"—" }}</div>
             </td>
             <td>
@@ -449,7 +449,7 @@
                 <span title="Health Reports">Reports: {{ row.report_count }}</span>
               </div>
             </td>
-            <td style="font-size:0.79rem; color:#5C6660;">
+            <td style="font-size:0.79rem; color:var(--muted);">
               <div>Joined: {{ row.user.date_joined|date:"d M Y" }}</div>
               <div>Login: {% if row.user.last_login %}{{ row.user.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</div>
             </td>
@@ -487,7 +487,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="8" style="text-align:center; padding:28px; color:#5C6660;">
+            <td colspan="8" style="text-align:center; padding:28px; color:var(--muted);">
               No users match the selected filter or search query.
             </td>
           </tr>
@@ -504,7 +504,7 @@
       <h3 id="inspectName">User Details</h3>
       <button type="button" class="modal-close" id="closeInspectModal">&times;</button>
     </div>
-    <div style="display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:#1F2421;">
+    <div style="display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:var(--ink);">
       <p><strong>Email:</strong> <span id="inspectEmail"></span></p>
       <p><strong>Account Type:</strong> <span id="inspectAccount"></span></p>
       <p><strong>Google Calendar:</strong> <span id="inspectCalendar"></span></p>

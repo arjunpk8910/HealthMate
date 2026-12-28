@@ -5,7 +5,7 @@
 {% block meta_description %}Track your daily cardio, strength, walking, mindfulness, and custom workout routines alongside your weekly streak.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/workout-style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workout-style.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -42,38 +42,38 @@
         <form method="post" action="{% url 'delete_workout' %}">
           {% csrf_token %}
           <input type="hidden" name="routine_id" value="{{ routine.id }}">
-          <button type="submit" title="Delete routine" aria-label="Delete {{ routine.title }}" style="background:transparent; border:none; color:#94a3b8; cursor:pointer; font-size:1.25rem; line-height:1; padding:2px 6px;">&times;</button>
+          <button type="submit" title="Delete routine" aria-label="Delete {{ routine.title }}" style="background:transparent; border:none; color:var(--placeholder); cursor:pointer; font-size:1.25rem; line-height:1; padding:2px 6px;">&times;</button>
         </form>
       </div>
       <p class="routine-meta">{{ routine.meta }}</p>
 
       <div class="routine-art" aria-hidden="true">
         {% if routine.illustration == "cardio" %}
-          <svg viewBox="0 0 180 76" width="160" height="68" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 180 76" width="160" height="68" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="44" cy="18" r="6" fill="#D8F3DC"/>
             <path d="M42 25 L36 42 L26 52 M36 42 L48 50 L44 66 M39 29 L28 34 M39 29 L52 32"/>
             <path d="M22 28 H30 M20 35 H27" stroke="#D96B43" stroke-width="1.8"/>
             <circle cx="116" cy="18" r="6" fill="#D8F3DC"/>
             <path d="M114 25 L108 44 L94 64 M108 44 L126 62 M112 28 L124 14 M112 31 L98 40"/>
-            <path d="M84 66 H144" stroke="#E6E1D6" stroke-width="2"/>
+            <path d="M84 66 H144" stroke="var(--line)" stroke-width="2"/>
           </svg>
         {% elif routine.illustration == "strength" %}
-          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="20" y="22" width="10" height="32" rx="3" fill="#D8F3DC"/>
             <rect x="30" y="16" width="10" height="44" rx="3" fill="#74C69D"/>
-            <rect x="40" y="34" width="40" height="8" rx="2" fill="#EFECE4"/>
+            <rect x="40" y="34" width="40" height="8" rx="2" fill="var(--subtle)"/>
             <rect x="80" y="16" width="10" height="44" rx="3" fill="#74C69D"/>
             <rect x="90" y="22" width="10" height="32" rx="3" fill="#D8F3DC"/>
           </svg>
         {% elif routine.illustration == "walking" %}
-          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M36 18 L52 24 L62 40 L84 44 C90 45 92 52 88 56 L30 56 C26 56 24 51 27 46 L36 18 Z" fill="#D8F3DC"/>
             <path d="M26 56 L88 56 L88 62 L26 62 Z" fill="#74C69D"/>
             <path d="M54 32 L62 28 M58 38 L66 34" stroke="#D96B43"/>
             <path d="M16 48 H24 M12 55 H22" stroke="#D96B43"/>
           </svg>
         {% else %}
-          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 120 76" width="108" height="68" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="60" cy="18" r="7" fill="#D8F3DC"/>
             <path d="M46 44 C46 31 53 27 60 27 C67 27 74 31 74 44 L78 55 L42 55 Z" fill="#B7E4C7"/>
             <path d="M42 55 C34 56 32 62 42 64 H78 C88 62 86 56 78 55" fill="#74C69D"/>
@@ -128,7 +128,7 @@
       {% for item in weekly_activity %}
         <div class="bar-col">
           <span class="bar-min-label">{{ item.minutes }} min</span>
-          <div class="bar-box" style="height: {% if item.minutes > 0 %}{% widthratio item.minutes 35 78 %}{% else %}18{% endif %}px; {% if not item.done %}background: #e2e8f0;{% endif %}">
+          <div class="bar-box" style="height: {% if item.minutes > 0 %}{% widthratio item.minutes 35 78 %}{% else %}18{% endif %}px; {% if not item.done %}background: var(--line);{% endif %}">
             {% if item.done %}
               <span class="bar-check">✓</span>
             {% endif %}
@@ -159,7 +159,7 @@
       <input type="text" id="routineTitle" name="title" placeholder="e.g., Evening Mobility Flow" required>
 
       <label for="routineCategory">Category</label>
-      <select id="routineCategory" name="category" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.9rem;">
+      <select id="routineCategory" name="category" style="padding: 9px 12px; border: 1px solid var(--field-line); border-radius: 10px; font-size: 0.9rem;">
         <option value="Custom">Custom</option>
         <option value="Cardio">Cardio</option>
         <option value="Strength">Strength</option>

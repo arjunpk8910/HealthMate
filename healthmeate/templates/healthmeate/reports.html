@@ -5,7 +5,7 @@
 {% block meta_description %}Search, filter, upload, and download verified PDF lab reports and diagnostic summaries in HealthMate.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}?v=5">
   <style>
     .reports-toolbar {
       display: flex;
@@ -23,17 +23,17 @@
     .report-pill {
       padding: 6px 14px;
       border-radius: 999px;
-      border: 1px solid #E6E1D6;
-      background: #FAF8F5;
-      color: #1F2421;
+      border: 1px solid var(--line);
+      background: var(--page);
+      color: var(--ink);
       font-size: 0.84rem;
       font-weight: 600;
       text-decoration: none;
     }
     .report-pill.active {
-      background: #1B4332;
-      border-color: #1B4332;
-      color: #FFFFFF;
+      background: var(--green-solid);
+      border-color: var(--brand);
+      color: var(--on-solid);
     }
     .reports-search-form {
       display: flex;
@@ -46,16 +46,16 @@
       flex: 1;
       min-width: 0;
       padding: 8px 14px;
-      border: 1px solid #E6E1D6;
+      border: 1px solid var(--line);
       border-radius: 999px;
-      background: #FAF8F5;
+      background: var(--page);
       font-size: 0.88rem;
-      color: #1F2421;
+      color: var(--ink);
       outline: none;
     }
     .reports-search-form input:focus {
-      border-color: #1B4332;
-      background: #FFFFFF;
+      border-color: var(--brand);
+      background: var(--surface);
     }
     .report-actions-cell {
       display: flex;
@@ -115,7 +115,7 @@
   <div class="card-head">
     <div class="card-head-left">
       <span class="card-icon-svg">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
         </svg>
       </span>
@@ -130,7 +130,7 @@
           <tr>
             <td class="report-name">
               <div>{{ report.name }}</div>
-              <div style="font-size: 0.8rem; font-weight: 400; color: #64748b;">{{ report.summary }}</div>
+              <div style="font-size: 0.8rem; font-weight: 400; color: var(--muted);">{{ report.summary }}</div>
             </td>
             <td class="report-date">{{ report.date_display }}</td>
             <td class="report-provider">{{ report.provider }}</td>
@@ -178,14 +178,14 @@
       <input type="text" id="repProvider" name="provider" placeholder="e.g., Apollo Diagnostics" required>
 
       <label for="repStatus">Status</label>
-      <select id="repStatus" name="status" style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.92rem;">
+      <select id="repStatus" name="status" style="padding:9px 12px; border:1px solid var(--field-line); border-radius:10px; font-size:0.92rem;">
         <option value="Normal">Normal</option>
         <option value="Slightly High">Slightly High</option>
         <option value="Attention">Attention</option>
       </select>
 
       <label for="repSummary">Clinical Summary</label>
-      <textarea id="repSummary" name="summary" rows="3" placeholder="Brief summary of results..." style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.92rem;"></textarea>
+      <textarea id="repSummary" name="summary" rows="3" placeholder="Brief summary of results..." style="padding:9px 12px; border:1px solid var(--field-line); border-radius:10px; font-size:0.92rem;"></textarea>
 
       <div class="modal-footer-actions" style="margin-top: 8px;">
         <button type="button" class="btn-outline-sm" data-modal-close>Cancel</button>

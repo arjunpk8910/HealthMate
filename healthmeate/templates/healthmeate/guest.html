@@ -1,0 +1,84 @@
+{% extends "healthmeate/base.html" %}
+{% load static %}
+{% block title %}Guest preview — HealthMate{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/guest.css' %}">{% endblock %}
+{% block content %}
+<section class="guest-banner">
+  <div>
+    <strong>Guest preview</strong>
+    <p>Nothing is saved. Logging out deletes all guest activity. Register to keep your data and access personal features.</p>
+  </div>
+  <a href="{% url 'register' %}">Register</a>
+</section>
+
+<section class="guest-content">
+{% if active_page == "dashboard" %}
+  <h1>Welcome, Guest User</h1>
+  <p>Explore HealthMate with sample data.</p>
+  <div class="guest-grid">
+    <a href="{% url 'dr_booking' %}"><h2>Find a doctor</h2><p>Browse the directory by specialty.</p></a>
+    <a href="{% url 'ai_bot' %}"><h2>AI Health Bot</h2><p>Explore a sample conversation.</p></a>
+    <a href="{% url 'workout_plans' %}"><h2>Workout plans</h2><p>Try a daily checklist.</p></a>
+    <a href="{% url 'reports' %}"><h2>Reports</h2><p>Preview a sample activity report.</p></a>
+  </div>
+{% elif active_page == "dr_booking" %}
+  <h1>Find a doctor</h1>
+  <p>Register to book an appointment.</p>
+  <label>Specialty
+    <select id="guestSpecialty" autocomplete="off">
+      <option value="">All specialties</option>
+      {% regroup doctors|dictsort:"specialty" by specialty as specialties %}
+      {% for group in specialties %}<option>{{ group.grouper }}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="guest-grid">
+    {% for doctor in doctors %}
+      <article data-specialty="{{ doctor.specialty }}">
+        <img src="{% static doctor.avatar %}" width="56" height="56" alt="">
+        <h2>{{ doctor.name }}</h2>
+        <strong>{{ doctor.specialty }}</strong>
+        <p>{{ doctor.hospital }} · {{ doctor.location }}</p>
+      </article>
+    {% empty %}<p>No doctors are listed right now.</p>{% endfor %}
+  </div>
+  <script>
+    document.getElementById("guestSpecialty").addEventListener("change", event => {
+      const specialty = event.target.value;
+      document.querySelectorAll("[data-specialty]").forEach(card => {
+        card.hidden = !!specialty && card.dataset.specialty !== specialty;
+      });
+    });
+  </script>
+{% elif active_page == "ai_bot" %}
+  <h1>AI Health Bot</h1>
+  <p>Sample conversation · Select a question to see the answer.</p>
+  <details><summary>How do I find a specialist?</summary>
+    <p>Open the <a href="{% url 'dr_booking' %}">doctor directory</a> and choose a specialty. Register to schedule a visit.</p>
+  </details>
+  <details><summary>Can I see my upcoming visits?</summary>
+    <p>Once you sign in, ask the bot for your upcoming bookings or open your dashboard.</p>
+  </details>
+  <p>General guidance only. For emergencies, seek immediate care.</p>
+{% elif active_page == "workout_plans" %}
+  <h1>Workout plans</h1>
+  <p>Sample checklist · Changes reset when you leave this page.</p>
+  <form autocomplete="off">
+    <label><input type="checkbox"> Morning walk</label>
+    <label><input type="checkbox"> Afternoon stretch</label>
+    <label><input type="checkbox"> Evening cooldown</label>
+  </form>
+{% elif active_page == "reports" %}
+  <h1>Reports</h1>
+  <p>Sample data · No personal records are shown.</p>
+  <details><summary>Weekly activity report</summary>
+    <p>Walks completed · 4</p><p>Stretch sessions · 3</p><p>Active days · 5 of 7</p>
+  </details>
+{% endif %}
+</section>
+<script>
+  // Revalidate the session before showing a preview restored from history.
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+</script>
+{% endblock %}

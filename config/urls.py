@@ -1,14 +1,12 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from healthmeate.private_media import private_media
+
 urlpatterns = [
+    path("media/<path:path>", private_media, name="private_media"),
     path("admin/", admin.site.urls),
     path("", include("healthmeate.urls")),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 handler404 = "healthmeate.views.custom_404_view"

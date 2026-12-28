@@ -17,7 +17,7 @@
 .workout-title-group h1 {
   font-size: 1.85rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   letter-spacing: -0.02em;
 }
 
@@ -25,8 +25,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #D8F3DC;
-  color: #1B4332;
+  background: var(--green-soft);
+  color: var(--brand);
   font-size: 0.9rem;
   font-weight: 600;
   padding: 6px 14px;
@@ -52,24 +52,24 @@
 }
 
 .btn-outline-pill {
-  background: #FFFFFF;
-  color: #1F2421;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .btn-outline-pill:hover {
-  background: #FAF8F5;
-  border-color: #1B4332;
+  background: var(--page);
+  border-color: var(--brand);
 }
 
 .btn-primary-pill {
-  background: #D96B43;
-  color: #FFFFFF;
-  border: 1px solid #D96B43;
+  background: var(--action);
+  color: var(--on-solid);
+  border: 1px solid var(--action);
 }
 
 .btn-primary-pill:hover {
-  background: #C45932;
+  background: var(--action-hover);
 }
 
 /* Category Pills */
@@ -81,9 +81,9 @@
 }
 
 .cat-pill {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
-  color: #1F2421;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
   text-decoration: none;
   padding: 8px 18px;
   border-radius: 999px;
@@ -94,14 +94,14 @@
 }
 
 .cat-pill:hover {
-  background: #F4F9F5;
-  border-color: #1B4332;
+  background: var(--green-tint);
+  border-color: var(--brand);
 }
 
 .cat-pill.active {
-  background: #1B4332;
-  border-color: #1B4332;
-  color: #FFFFFF;
+  background: var(--green-solid);
+  border-color: var(--brand);
+  color: var(--on-solid);
   font-weight: 600;
   box-shadow: 0 6px 14px rgba(27, 67, 50, 0.22);
 }
@@ -114,8 +114,8 @@
 }
 
 .routine-card {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 18px;
   box-shadow: 0 6px 18px rgba(31, 36, 33, 0.04);
@@ -126,13 +126,13 @@
 .routine-title {
   font-size: 1.04rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   line-height: 1.25;
 }
 
 .routine-meta {
   font-size: 0.78rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-top: 4px;
   min-height: 32px;
 }
@@ -146,7 +146,7 @@
 
 .routine-desc {
   font-size: 0.84rem;
-  color: #5C6660;
+  color: var(--muted);
   line-height: 1.45;
   margin-bottom: 16px;
   flex: 1;
@@ -175,19 +175,19 @@
   gap: 6px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #1B4332;
+  color: var(--brand);
 }
 
 .status-left.pending {
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .check-circle {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #1B4332;
-  color: #FFFFFF;
+  background: var(--green-solid);
+  color: var(--on-solid);
   font-size: 0.68rem;
   font-weight: 700;
   display: inline-flex;
@@ -196,54 +196,54 @@
 }
 
 .check-circle.pending {
-  background: #E6E1D6;
-  color: #5C6660;
+  background: var(--line);
+  color: var(--muted);
 }
 
 .status-pct {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #1B4332;
+  color: var(--brand);
 }
 
 .status-pct.pending {
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .progress-track {
   width: 100%;
   height: 7px;
   border-radius: 999px;
-  background: #EFECE4;
+  background: var(--subtle);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: #1B4332;
+  background: var(--green-solid);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
 
 .empty-routines-card {
   grid-column: 1 / -1;
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 32px;
   text-align: center;
 }
 
 .empty-routines-card p {
-  color: #5C6660;
+  color: var(--muted);
   margin: 8px 0 16px;
 }
 
 /* Weekly Activity Streak */
 .streak-card {
   margin-top: 18px;
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 20px 24px;
   box-shadow: 0 6px 18px rgba(31, 36, 33, 0.04);
@@ -252,12 +252,12 @@
 .streak-head h2 {
   font-size: 1.08rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .streak-head p {
   font-size: 0.83rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-top: 2px;
 }
 
@@ -286,7 +286,7 @@
 .bar-min-label {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
   margin-bottom: 6px;
 }
 
@@ -295,7 +295,7 @@
   max-width: 100%;
   min-height: 36px;
   max-height: 110px;
-  background: linear-gradient(180deg, #2D6A4F 0%, #1B4332 100%);
+  background: linear-gradient(180deg, var(--chart), var(--green-solid));
   border-radius: 6px 6px 2px 2px;
   display: flex;
   align-items: center;
@@ -306,8 +306,8 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #D96B43;
-  color: #FFFFFF;
+  background: var(--action);
+  color: var(--on-solid);
   font-size: 0.72rem;
   font-weight: 700;
   display: flex;
@@ -318,14 +318,14 @@
 .bar-day {
   width: 100%;
   text-align: center;
-  border-top: 1px solid #E6E1D6;
+  border-top: 1px solid var(--line);
   padding-top: 7px;
   font-size: 0.8rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .streak-summary {
-  border-left: 1px solid #E6E1D6;
+  border-left: 1px solid var(--line);
   padding-left: 24px;
   display: flex;
   flex-direction: column;
@@ -335,21 +335,21 @@
 
 .summary-label {
   font-size: 0.9rem;
-  color: #5C6660;
+  color: var(--muted);
   font-weight: 500;
 }
 
 .summary-pct {
   font-size: 1.65rem;
   font-weight: 800;
-  color: #1F2421;
+  color: var(--ink);
   line-height: 1.2;
   margin: 4px 0;
 }
 
 .summary-sub {
   font-size: 0.82rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .custom-routine-form {
@@ -361,17 +361,17 @@
 .custom-routine-form label {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .custom-routine-form input,
 .custom-routine-form textarea {
   padding: 9px 12px;
-  border: 1px solid #E6E1D6;
+  border: 1px solid var(--line);
   border-radius: 10px;
   font-size: 0.9rem;
-  background: #FAF8F5;
-  color: #1F2421;
+  background: var(--page);
+  color: var(--ink);
 }
 
 .modal-footer-row {
@@ -394,7 +394,7 @@
 
   .streak-summary {
     border-left: none;
-    border-top: 1px solid #E6E1D6;
+    border-top: 1px solid var(--line);
     padding-left: 0;
     padding-top: 16px;
   }

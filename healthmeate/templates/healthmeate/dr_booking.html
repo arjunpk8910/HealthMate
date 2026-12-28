@@ -5,7 +5,7 @@
 {% block meta_description %}Search specialists by specialty or location and book video consultations or in-clinic doctor visits with HealthMate.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/booking-style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/booking-style.css' %}?v=6">
 {% endblock %}
 
 {% block content %}
@@ -22,8 +22,8 @@
       <path d="M110 124c0-19.3 15.7-35 35-35s35 15.7 35 35" fill="#1B4332"/>
       <rect x="192" y="42" width="44" height="44" rx="12" fill="#D96B43"/>
       <path d="M214 54v20M204 64h20" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="76" cy="56" r="22" fill="#D8F3DC" stroke="#1B4332" stroke-width="2"/>
-      <path d="M64 56h7l3-7 4 14 4-9 2 2h6" stroke="#1B4332" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="76" cy="56" r="22" fill="#D8F3DC" stroke="var(--green-icon)" stroke-width="2"/>
+      <path d="M64 56h7l3-7 4 14 4-9 2 2h6" stroke="var(--green-icon)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   </div>
 </section>
@@ -31,7 +31,7 @@
 <!-- Search & Filter Bar -->
 <form method="get" action="{% url 'dr_booking' %}" class="booking-filter-bar">
   <div class="filter-search-input">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round">
       <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
     </svg>
     <input
@@ -66,7 +66,7 @@
 
 <!-- Specialty Pills -->
 <div class="specialty-pills">
-  <a href="{% url 'dr_booking' %}?all=1" class="spec-pill {% if show_all and not selected_specialty %}active{% endif %}">
+  <a id="allDoctors" href="{% url 'dr_booking' %}?view=all" class="spec-pill{% if show_all %} active{% endif %}"{% if show_all %} aria-current="page"{% endif %}>
     <span>All Doctors</span>
   </a>
   {% for spec in specialties %}
@@ -98,9 +98,9 @@
 <!-- Main Workspace Grid -->
 <div class="booking-layout">
   <!-- Doctors Grid -->
-  <div class="doctors-grid">
+  <div class="doctors-grid" id="doctorList">
     {% for doc in doctors %}
-      <article class="doc-card">
+      <article class="doc-card"{% if preview_doctors and forloop.counter > 3 %} hidden{% endif %}>
         <div class="doc-card-top">
           <img src="{% static doc.avatar %}" alt="{{ doc.name }}" class="doc-avatar">
           <div class="doc-head-info">
@@ -121,13 +121,13 @@
 
         <div class="doc-meta-list">
           <div class="doc-meta-item">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round">
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
             </svg>
             <span>{{ doc.hospital }}</span>
           </div>
           <div class="doc-meta-item">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round">
               <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
             </svg>
             <span>{{ doc.schedule }}</span>
@@ -172,13 +172,21 @@
         <a href="{% url 'dr_booking' %}" class="btn-doc-primary">Reset Filters</a>
       </div>
     {% endfor %}
+    {% if preview_doctors and doctors|length > 3 %}
+      <button type="button" class="btn-doc-outline more-doctors" aria-controls="doctorList" aria-expanded="false">
+        More doctors
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </button>
+    {% endif %}
   </div>
 
   <!-- Right Sidebar -->
   <aside class="booking-aside">
     <div class="aside-card">
       <div class="aside-head">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round">
           <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
         </svg>
         <h3>Your Booking</h3>
@@ -194,13 +202,13 @@
         </div>
 
         <div class="yb-meta-row">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round">
             <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
           </svg>
           <span>{{ booking.date_display }}</span>
         </div>
         <div class="yb-meta-row">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round">
             <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
           </svg>
           <span>{{ booking.time_display }} • ₹{{ booking.fee_inr }}</span>
@@ -226,7 +234,7 @@
         </form>
 
         {% if upcoming_bookings|length > 1 %}
-          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9;">
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--subtle);">
             <div class="small-muted" style="font-weight: 600; margin-bottom: 6px;">
               Other scheduled ({{ upcoming_bookings|length|add:"-1" }})
             </div>
@@ -242,7 +250,7 @@
                     <form method="post" action="{% url 'cancel_booking' %}" style="margin:0;">
                       {% csrf_token %}
                       <input type="hidden" name="appointment_id" value="{{ extra.id }}">
-                      <button type="submit" class="btn-doc-outline" style="padding:3px 8px; font-size:0.72rem; color:#B44320; border-color:#F4C4B4;">Cancel</button>
+                      <button type="submit" class="btn-doc-outline" style="padding:3px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger-line);">Cancel</button>
                     </form>
                   </div>
                 </div>
@@ -258,15 +266,15 @@
     <div class="aside-card help-card">
       <div class="help-top">
         <div class="help-icon-circle">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1B4332" stroke-width="2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round">
             <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
           </svg>
         </div>
         <div>
           <h3>Need Help?</h3>
           <p>Call or email us</p>
-          <a href="tel:+919876543210" style="display:block; font-size:0.88rem; font-weight:700; color:#1F2421; text-decoration:none;">+91 98765 43210</a>
-          <a href="mailto:support@healthmate.app" style="display:block; font-size:0.78rem; font-weight:600; color:#1B4332; text-decoration:none; margin-top:2px;">support@healthmate.app</a>
+          <a href="tel:+911234567890" style="display:block; font-size:0.88rem; font-weight:700; color:var(--ink); text-decoration:none;">+91 12345 67890</a>
+          <a href="mailto:support@healthmate.app" style="display:block; font-size:0.78rem; font-weight:600; color:var(--brand); text-decoration:none; margin-top:2px;">support@healthmate.app</a>
         </div>
       </div>
 
@@ -299,7 +307,7 @@
 </div>
 
 <!-- Book Appointment Modal -->
-<div class="modal-backdrop" id="bookModal">
+<div class="modal-backdrop{% if selected_doctor %} open{% endif %}" id="bookModal">
   <div class="modal-card">
     <div class="modal-header">
       <h3>Book Appointment</h3>
@@ -307,14 +315,14 @@
     </div>
     <form method="post" action="{% url 'dr_booking' %}" class="book-modal-form">
       {% csrf_token %}
-      <input type="hidden" name="doctor_id" id="bookDoctorId">
+      <input type="hidden" name="doctor_id" id="bookDoctorId" value="{{ selected_doctor.slug }}">
 
       <div class="book-summary-banner">
         <div>
-          <strong id="bookDoctorName">Dr. Smith</strong>
-          <div id="bookDoctorSpec" class="small-muted">General Physician</div>
+          <strong id="bookDoctorName">{{ selected_doctor.name }}</strong>
+          <div id="bookDoctorSpec" class="small-muted">{{ selected_doctor.specialty }}</div>
         </div>
-        <div class="book-fee-pill" id="bookDoctorFee">₹500</div>
+        <div class="book-fee-pill" id="bookDoctorFee">₹{{ selected_doctor.fee_inr }}</div>
       </div>
 
       <label for="bookDate">Select Date</label>
@@ -344,9 +352,22 @@
 {% block extra_scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", () => {
+  const more = document.querySelector(".more-doctors");
+  more?.addEventListener("click", () => {
+    const remaining = document.querySelectorAll("#doctorList .doc-card[hidden]");
+    remaining.forEach(card => card.hidden = false);
+    const allDoctors = document.getElementById("allDoctors");
+    allDoctors.classList.add("active");
+    allDoctors.setAttribute("aria-current", "page");
+    more.setAttribute("aria-expanded", "true");
+    more.hidden = true;
+    remaining[0]?.querySelector(".js-open-profile").focus({ preventScroll: true });
+  });
+
   const profileModal = document.getElementById("profileModal");
   const bookModal = document.getElementById("bookModal");
   let activeProfileDoc = null;
+  if (bookModal.classList.contains("open")) document.getElementById("bookDate").focus();
 
   const openBookModal = (id, name, spec, fee) => {
     document.getElementById("bookDoctorId").value = id;

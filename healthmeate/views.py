@@ -20,14 +20,18 @@ from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
+from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode, urlsafe_base64_encode
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
+from .guest import guest_preview
 from .models import (
     Appointment,
     Doctor,
@@ -37,7 +41,8 @@ from .models import (
     UserProfile,
     WorkoutRoutine,
 )
-from .services.gemini_bot import extract_prescription_items, generate_health_reply
+from .services.symptom_assessment import RULES, normalize_symptom
+from .services.health_bot import extract_prescription_items, generate_health_reply
 from .services.google_calendar import (
     GOOGLE_CALENDAR_SCOPE,
     delete_appointment_event,
@@ -50,6 +55,8 @@ from .services.google_calendar import (
 )
 from .services.health_data import (
     SPECIALTIES,
+    active_medicines,
+    upcoming_appointments,
     build_welcome_chat_message,
     compute_weekly_stats,
     ensure_doctors_seeded,
@@ -66,23 +73,7 @@ def _format_human_time():
 
 
 def _get_active_appointment(user):
-    today = timezone.localdate()
-    upcoming = (
-        Appointment.objects.filter(
-            user=user,
-            status=Appointment.STATUS_SCHEDULED,
-            appointment_date__gte=today,
-        )
-        .select_related("doctor")
-        .first()
-    )
-    if upcoming:
-        return upcoming
-    return (
-        Appointment.objects.filter(user=user, status=Appointment.STATUS_SCHEDULED)
-        .select_related("doctor")
-        .first()
-    )
+    return upcoming_appointments(user).first()
 
 
 # ---------------------------------------------------------------------------
@@ -90,6 +81,8 @@ def _get_active_appointment(user):
 # ---------------------------------------------------------------------------
 
 
+@never_cache
+@ensure_csrf_cookie
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -127,6 +120,8 @@ def login_view(request):
     )
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -177,6 +172,8 @@ def register_view(request):
     )
 
 
+@never_cache
+@ensure_csrf_cookie
 def forgot_password_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -229,6 +226,8 @@ def forgot_password_view(request):
     )
 
 
+@never_cache
+@ensure_csrf_cookie
 def reset_password_view(request, uidb64, token):
     try:
         uid = force_str(urlsafe_base64_decode(uidb64))
@@ -277,10 +276,16 @@ def _on_user_logged_out(sender, request, user, **kwargs):
 
 @receiver(user_logged_in)
 def _on_user_logged_in(sender, request, user, **kwargs):
+    if request and request.session.pop("guest", None):
+        request.session.set_expiry(None)
     _clear_bot_session(request, user=user)
 
 
+@never_cache
 def logout_view(request):
+    if not request.user.is_authenticated and request.session.get("guest"):
+        request.session.flush()
+        return redirect("login")
     _clear_bot_session(request, user=request.user)
     if request.user.is_authenticated:
         auth_logout(request)
@@ -359,14 +364,14 @@ def _make_oauth_state(origin: str) -> str:
 
 
 def _verify_oauth_state(state: str, expected_state: str | None) -> tuple[bool, str]:
-    if not state:
+    if not state or not expected_state:
         return False, "login"
     signer = TimestampSigner(salt="healthmate-google-oauth")
     try:
         unsigned = signer.unsign(state, max_age=600)
         parts = unsigned.rsplit(":", 1)
         origin = parts[0] if len(parts) == 2 else "login"
-        if expected_state and not secrets.compare_digest(state, expected_state):
+        if not secrets.compare_digest(state, expected_state):
             return False, "login"
         return True, origin
     except (BadSignature, SignatureExpired):
@@ -572,39 +577,24 @@ def google_calendar_connect(request):
     return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}")
 
 
+@login_required
 def google_calendar_callback(request):
     """Store Google Calendar tokens for the user and sync any pending appointments & medicine reminders."""
     next_url = request.session.pop("google_cal_next", "")
     safe_next = next_url if (next_url.startswith("/") and not next_url.startswith("//")) else "dashboard"
 
     if request.GET.get("error"):
-        if request.user.is_authenticated:
-            messages.error(request, "Google Calendar authorization was cancelled.")
-            return redirect(safe_next)
-        return redirect("login")
+        messages.error(request, "Google Calendar authorization was cancelled.")
+        return redirect(safe_next)
 
     state = request.GET.get("state", "")
     expected_state = request.session.pop("google_cal_state", None)
     state_ok, state_payload = _verify_oauth_state(state, expected_state)
 
-    target_user = request.user if request.user.is_authenticated else None
-    if state_ok and state_payload.startswith("cal:"):
-        try:
-            state_uid = int(state_payload.split(":", 1)[1])
-            state_user = User.objects.filter(pk=state_uid, is_active=True).first()
-            if target_user is None:
-                target_user = state_user
-            elif state_user is not None and state_user.pk != target_user.pk:
-                state_ok = False
-        except (TypeError, ValueError):
-            state_ok = False
-
-    if not state_ok or target_user is None:
+    target_user = request.user
+    if not state_ok or state_payload != f"cal:{target_user.pk}":
         messages.error(request, "Invalid Google Calendar session state. Please sign in and try again.")
-        return redirect("login" if not request.user.is_authenticated else safe_next)
-
-    if not request.user.is_authenticated:
-        auth_login(request, target_user, backend="django.contrib.auth.backends.ModelBackend")
+        return redirect(safe_next)
 
     code = request.GET.get("code", "").strip()
     client_id = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
@@ -655,10 +645,11 @@ def google_calendar_callback(request):
 # ---------------------------------------------------------------------------
 
 
+@guest_preview
 @login_required
 def dashboard(request):
     profile = provision_user_health_data(request.user)
-    medicines = list(MedicineSchedule.objects.filter(user=request.user))
+    medicines = list(active_medicines(request.user, timezone.localdate()))
     booking = _get_active_appointment(request.user)
     reports = list(HealthReport.objects.filter(user=request.user)[:5])
 
@@ -757,9 +748,10 @@ def add_medicine(request):
 @require_POST
 def delete_medicine(request):
     med_id = request.POST.get("med_id", "")
-    med = get_object_or_404(MedicineSchedule, pk=med_id, user=request.user)
+    with transaction.atomic():
+        med = get_object_or_404(MedicineSchedule.objects.select_for_update(), pk=med_id, user=request.user)
+        med.delete()
     delete_medicine_event(request.user, med)
-    med.delete()
     messages.info(request, "Medicine removed from schedule.")
     return redirect("dashboard")
 
@@ -832,6 +824,7 @@ def mark_notifications_read(request):
     return redirect(next_url)
 
 
+@guest_preview
 @login_required
 def dr_booking(request):
     ensure_doctors_seeded()
@@ -877,6 +870,7 @@ def dr_booking(request):
         reason = request.POST.get("reason", "").strip()[:255]
 
         with transaction.atomic():
+            doctor = Doctor.objects.select_for_update().get(pk=doctor.pk)
             conflict_exists = (
                 Appointment.objects.select_for_update()
                 .filter(
@@ -925,42 +919,50 @@ def dr_booking(request):
         )
         return redirect("dr_booking")
 
+    selected_doctor = None
+    selected_slug = request.GET.get("doctor_id", "").strip()
+    if selected_slug:
+        selected_doctor = Doctor.objects.filter(slug=selected_slug, status=Doctor.STATUS_AVAILABLE).first()
+        if not selected_doctor:
+            messages.warning(request, "That doctor is no longer available. Please choose another doctor.")
     q = request.GET.get("q", "").strip()
     specialty = request.GET.get("specialty", "").strip()
     location = request.GET.get("location", "").strip()
-    show_all = request.GET.get("all", "").strip() == "1"
+    if specialty in {"All", "All Specialities"}:
+        specialty = ""
+    if location == "Any Location":
+        location = ""
 
     qs = Doctor.objects.all()
-    has_filters = bool(q or specialty or location or show_all)
 
     if q:
         qs = qs.filter(
             Q(name__icontains=q) | Q(specialty__icontains=q) | Q(hospital__icontains=q)
         )
-    if specialty and specialty != "All Specialities":
+    if specialty:
         qs = qs.filter(specialty=specialty)
-    if location and location != "Any Location":
+    if location:
         qs = qs.filter(location=location)
-    if not has_filters:
-        qs = qs.filter(featured=True)
 
-    locations = sorted(Doctor.objects.values_list("location", flat=True).distinct())
-    booking = _get_active_appointment(request.user)
-    upcoming_bookings = list(
-        Appointment.objects.filter(user=request.user, status=Appointment.STATUS_SCHEDULED)
-        .select_related("doctor")
-    )
+    locations = Doctor.objects.order_by("location").values_list("location", flat=True).distinct()
+    icons = {spec["name"]: spec["icon"] for spec in SPECIALTIES}
+    specialties = Doctor.objects.order_by("specialty").values_list("specialty", flat=True).distinct()
+    upcoming_bookings = list(upcoming_appointments(request.user))
+    booking = upcoming_bookings[0] if upcoming_bookings else None
+    unfiltered = not (q or specialty or location)
+    show_all = unfiltered and request.GET.get("view") == "all"
 
     context = {
         "active_page": "dr_booking",
+        "selected_doctor": selected_doctor,
         "doctors": list(qs),
-        "specialties": SPECIALTIES,
+        "specialties": [{"name": name, "icon": icons.get(name, "stethoscope")} for name in specialties],
         "locations": locations,
         "selected_specialty": specialty,
         "selected_location": location,
         "search_query": q,
-        "has_filters": has_filters,
         "show_all": show_all,
+        "preview_doctors": unfiltered and not show_all,
         "booking": booking,
         "upcoming_bookings": upcoming_bookings,
         "default_date": (timezone.localdate() + timezone.timedelta(days=1)).strftime("%Y-%m-%d"),
@@ -972,21 +974,20 @@ def dr_booking(request):
 @require_POST
 def cancel_booking(request):
     appt_id = request.POST.get("appointment_id", "").strip()
-    if appt_id:
-        appt = get_object_or_404(Appointment, pk=appt_id, user=request.user)
-    else:
-        appt = _get_active_appointment(request.user)
-
+    with transaction.atomic():
+        bookings = upcoming_appointments(request.user).select_for_update()
+        appt = get_object_or_404(bookings, pk=appt_id) if appt_id else bookings.first()
+        if appt:
+            appt.status = Appointment.STATUS_CANCELLED
+            appt.save(update_fields=["status"])
+            Notification.objects.create(
+                user=request.user,
+                title="Appointment Cancelled",
+                message=f"Cancelled {appt.doctor.name} on {appt.date_display}",
+                category="appointment",
+            )
     if appt:
-        appt.status = Appointment.STATUS_CANCELLED
-        appt.save(update_fields=["status"])
         delete_appointment_event(request.user, appt)
-        Notification.objects.create(
-            user=request.user,
-            title="Appointment Cancelled",
-            message=f"Cancelled {appt.doctor.name} on {appt.date_display}",
-            category="appointment",
-        )
         messages.info(request, f"Your appointment with {appt.doctor.name} has been cancelled.")
     else:
         messages.warning(request, "No active appointment found to cancel.")
@@ -1253,28 +1254,40 @@ def _compress_uploaded_image(uploaded_file, max_dim: int = 1600):
         return uploaded_file
 
 
+@guest_preview
 @login_required
+@never_cache
 def ai_bot(request):
     provision_user_health_data(request.user)
     chat_history = list(_get_session_chat_history(request))
 
     if request.method == "POST":
+        ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        selected = [normalize_symptom(name) for name in request.POST.getlist("symptoms")]
+        if any(value not in RULES for value in selected):
+            return JsonResponse({"error": "Choose a listed symptom."}, status=400)
+        first_new = len(chat_history)
+        refresh_id = None
         request.session["bot_started"] = True
         prompt = request.POST.get("prompt", "").strip()
+        if selected:
+            names = ", ".join(dict.fromkeys(selected))
+            prompt = f"{names}\n{prompt}" if prompt else names
         uploaded_file = request.FILES.get("prescription_file")
         now_label = _format_human_time()
 
         if uploaded_file:
             allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
             file_ext = Path(uploaded_file.name).suffix.lower()
+            error = None
             if file_ext not in allowed_exts:
-                messages.error(
-                    request,
-                    "Unsupported file type. Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription.",
-                )
-                return redirect("ai_bot")
-            if uploaded_file.size > 10 * 1024 * 1024:
-                messages.error(request, "Prescription file is too large (max 10 MB).")
+                error = "Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription."
+            elif uploaded_file.size > 10 * 1024 * 1024:
+                error = "Prescription file is too large (max 10 MB)."
+            if error:
+                if ajax:
+                    return HttpResponse(error, status=400, content_type="text/plain")
+                messages.error(request, error)
                 return redirect("ai_bot")
 
             upload_dir = Path(settings.MEDIA_ROOT) / "prescriptions" / f"user_{request.user.id}"
@@ -1306,31 +1319,49 @@ def ai_bot(request):
                 }
             )
 
-            extracted_items = extract_prescription_items(saved_path, uploaded_file.name, prompt)
+            extracted_items = extract_prescription_items(saved_path)
             rx_msg_id = _next_session_msg_id(chat_history)
-            chat_history.append(
-                {
+            if not extracted_items:
+                request.session.pop("pending_prescription_reminders", None)
+                chat_history.append({
                     "id": rx_msg_id,
                     "role": "assistant",
-                    "msg_type": "extracted_schedule",
-                    "file_name": uploaded_file.name,
-                    "time_label": now_label,
-                    "payload_json": {
-                        "source_file": uploaded_file.name,
-                        "items": extracted_items,
-                        "synced": False,
-                        "status": "pending",
-                    },
+                    "msg_type": "text",
+                    "text": "I couldn’t verify a complete prescription schedule. No reminders were added. "
+                            "Try a clear image with the dose, clock time and duration, or enter the verified details on your dashboard.",
+                    "time_label": _format_human_time(),
+                })
+            else:
+                chat_history.append(
+                    {
+                        "id": rx_msg_id,
+                        "role": "assistant",
+                        "msg_type": "extracted_schedule",
+                        "file_name": uploaded_file.name,
+                        "time_label": _format_human_time(),
+                        "payload_json": {
+                            "source_file": uploaded_file.name,
+                            "items": extracted_items,
+                            "synced": False,
+                            "status": "pending",
+                        },
+                    }
+                )
+                request.session["pending_prescription_reminders"] = {
+                    "message_id": rx_msg_id,
+                    "source_file": uploaded_file.name,
+                    "items": extracted_items,
                 }
-            )
-            request.session["pending_prescription_reminders"] = {
-                "message_id": rx_msg_id,
-                "source_file": uploaded_file.name,
-                "items": extracted_items,
-            }
             request.session["bot_chat_history"] = chat_history
             request.session["bot_state"] = {"topic": None, "step": 0, "data": {}}
         elif prompt:
+            if prompt.casefold() in {"start over", "new chat", "reset chat"}:
+                _clear_bot_session(request, user=request.user)
+                request.session["bot_started"] = True
+                _get_session_chat_history(request)
+                if ajax:
+                    return HttpResponse(status=204)
+                return redirect("ai_bot")
             chat_history.append(
                 {
                     "id": _next_session_msg_id(chat_history),
@@ -1341,33 +1372,65 @@ def ai_bot(request):
                 }
             )
             lowered_prompt = prompt.lower().strip()
-            has_pending = bool(request.session.get("pending_prescription_reminders"))
+            pending = request.session.get("pending_prescription_reminders")
             confirm_words = {"yes", "y", "confirm", "confirm & set reminders", "save", "set reminders", "ok", "proceed"}
             cancel_words = {"no", "n", "cancel", "discard", "stop"}
 
-            if has_pending and lowered_prompt in confirm_words:
-                _confirm_pending_prescription_reminders(request, chat_history)
-            elif has_pending and lowered_prompt in cancel_words:
-                _cancel_pending_prescription_reminders(request, chat_history)
+            topic = (request.session.get("bot_state") or {}).get("topic")
+            if pending and (not topic or topic == "prescription") and lowered_prompt in confirm_words | cancel_words:
+                refresh_id = pending.get("message_id")
+                if lowered_prompt in confirm_words:
+                    _confirm_pending_prescription_reminders(request, chat_history)
+                else:
+                    _cancel_pending_prescription_reminders(request, chat_history)
             else:
                 current_state = request.session.get("bot_state") or {"topic": None, "step": 0, "data": {}}
+                if selected:
+                    current_state = {"topic": "assessment"}
                 reply, updated_state = generate_health_reply(
-                    prompt, user=request.user, state=current_state, chat_history=chat_history
+                    prompt, user=request.user, state=current_state, chat_history=chat_history[:first_new]
                 )
+                assessment = updated_state.pop("assessment", None)
+                choices = updated_state.pop("choices", None)
                 request.session["bot_state"] = updated_state
+                # Only conversational turns may be reused in the model prompt.
+                conversational = updated_state.get("topic") not in {"appointment", "schedule", "reminders", "doctors", "reports"}
+                chat_history[-1]["conversational"] = conversational
                 chat_history.append(
                     {
                         "id": _next_session_msg_id(chat_history),
                         "role": "assistant",
                         "msg_type": "text",
                         "text": reply,
-                        "time_label": now_label,
+                        "conversational": conversational,
+                        "suggestions": updated_state.get("suggestions", []),
+                        "assessment": assessment,
+                        "choices": choices,
+                        "time_label": _format_human_time(),
                     }
                 )
                 request.session["bot_chat_history"] = chat_history
         else:
             messages.warning(request, "Please type a health question or attach a prescription image.")
 
+        last = chat_history[-1]
+        if (last.get("assessment") or last.get("choices")) and (
+            ajax or selected or request.headers.get("Accept") == "application/json"
+        ):
+            return JsonResponse({
+                "reply": last["text"],
+                "choices": last.get("choices") or [],
+                **(last.get("assessment") or {}),
+                "html": render_to_string("healthmeate/chat_messages.html", {
+                    "chat_history": chat_history[first_new:],
+                }, request=request),
+            })
+        if ajax:
+            # Refresh prescription cards whose confirmation state changed, never replay old answers.
+            rows = chat_history[first_new:]
+            if refresh_id:
+                rows = [m for m in chat_history[:first_new] if m.get("id") == refresh_id] + rows
+            return render(request, "healthmeate/chat_messages.html", {"chat_history": rows})
         return redirect("ai_bot")
 
     bot_started = bool(request.session.get("bot_started", False))
@@ -1377,6 +1440,7 @@ def ai_bot(request):
 
     context = {
         "active_page": "ai_bot",
+        "groq_configured": bool(settings.GROQ_API_KEY),
         "bot_started": bot_started,
         "chat_history": chat_history,
         "calendar_synced": calendar_synced,
@@ -1387,6 +1451,7 @@ def ai_bot(request):
 @login_required
 @require_POST
 def start_bot(request):
+    _clear_bot_session(request, user=request.user)
     request.session["bot_started"] = True
     _get_session_chat_history(request)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -1497,6 +1562,7 @@ def reset_chat(request):
     return redirect("ai_bot")
 
 
+@guest_preview
 @login_required
 def workout_plans(request):
     provision_user_health_data(request.user)
@@ -1613,6 +1679,7 @@ def workout_plans_pdf(request):
     )
 
 
+@guest_preview
 @login_required
 def reports_view(request):
     provision_user_health_data(request.user)

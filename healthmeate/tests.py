@@ -2,6 +2,9 @@ from datetime import timedelta
 from io import BytesIO
 import re
 import tempfile
+from unittest.mock import patch
+
+import requests
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -24,7 +27,10 @@ User = get_user_model()
 _TEMP_MEDIA = tempfile.TemporaryDirectory()
 
 
-@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name)
+RX_SAMPLE = [{"name": "Test reminder", "dosage": "Test dose", "timing_slots": ["09:00 AM"], "duration_days": 5}]
+
+
+@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name, GROQ_API_KEY="")
 class HealthMateAuthAndFlowTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -179,7 +185,344 @@ class HealthMateAuthAndFlowTests(TestCase):
         appt.refresh_from_db()
         self.assertEqual(appt.status, Appointment.STATUS_CANCELLED)
 
-    def test_ai_bot_prompt_upload_edit_and_sync(self):
+    def _chat(self, prompt):
+        response = self.client.post(
+            reverse("ai_bot"), {"prompt": prompt}, HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertContains(response, 'class="msg-row user-row"', count=1)
+        self.assertContains(response, 'class="msg-row bot-row"', count=1)
+        return response
+
+    def test_bot_rechecks_bookings_after_cancellation(self):
+        self._register_user()
+        user = User.objects.get(email="arjun@example.com")
+        doctor = Doctor.objects.get(slug="dr_priya")
+        today = timezone.localdate()
+        for days in (-1, 2):
+            visit = Appointment.objects.create(
+                user=user, doctor=doctor, appointment_date=today + timedelta(days=days),
+                appointment_time="11:00",
+            )
+        self.assertContains(self._chat("Show my upcoming bookings"), doctor.name, count=1)
+        self.client.post(reverse("cancel_booking"), {"appointment_id": visit.pk})
+        for question in ("What about tomorrow?", "Upcoming bookings", "Upcoming Reminders & Schedule"):
+            response = self._chat(question)
+            self.assertContains(response, "no upcoming bookings")
+            self.assertNotContains(response, doctor.name)
+
+    def test_bot_day_followups_requery_after_hard_delete(self):
+        self._register_user()
+        user = User.objects.get(email="arjun@example.com")
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        doctor = Doctor.objects.get(slug="dr_priya")
+        visit = Appointment.objects.create(
+            user=user, doctor=doctor, appointment_date=tomorrow, appointment_time="10:30"
+        )
+        Appointment.objects.create(
+            user=user, doctor=doctor, appointment_date=tomorrow + timedelta(days=1),
+            appointment_time="14:00",
+        )
+        self.assertContains(self._chat("My bookings"), 'data-prompt="What about tomorrow?"')
+        self._chat("What about tomorrow?")
+        response = self._chat("What time?")
+        self.assertContains(response, "10:30 AM")
+        self.assertNotContains(response, "02:00 PM")
+        visit.delete()
+        self.assertContains(self._chat("How many?"), "0 upcoming bookings tomorrow")
+        self.assertNotContains(self._chat("Show me the details"), doctor.name)
+        response = self._chat("Upcoming bookings")
+        self.assertNotContains(response, "10:30 AM")
+        self.assertContains(response, "02:00 PM")
+
+    def test_bot_cancel_only_targets_the_displayed_booking(self):
+        self._register_user()
+        user = User.objects.get(email="arjun@example.com")
+        doctor = Doctor.objects.get(slug="dr_priya")
+        visit = Appointment.objects.create(
+            user=user, doctor=doctor, appointment_date=timezone.localdate() + timedelta(days=1),
+            appointment_time="10:30",
+        )
+        self._chat("Book or Manage Doctor Appointment")
+        self.assertContains(self._chat("cancel it"), "has been cancelled")
+        visit.refresh_from_db()
+        self.assertEqual(visit.status, Appointment.STATUS_CANCELLED)
+        self.assertNotContains(self._chat("When is the next one?"), doctor.name)
+        self.assertNotContains(self._chat("My upcoming appointments"), doctor.name)
+
+    def test_bot_rechecks_medicines_after_deletion(self):
+        self._register_user()
+        user = User.objects.get(email="arjun@example.com")
+        med = MedicineSchedule.objects.create(user=user, name="TestReminder")
+        MedicineSchedule.objects.create(user=user, name="HiddenReminder", is_active=False)
+        MedicineSchedule.objects.create(
+            user=user, name="ExpiredReminder", end_date=timezone.localdate() - timedelta(days=1)
+        )
+        MedicineSchedule.objects.create(user=user, name="CancelledReminder", status="cancelled")
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, med.name)
+        self.assertNotContains(dashboard, "CancelledReminder")
+        self.assertNotContains(dashboard, "ExpiredReminder")
+        self.assertNotContains(dashboard, "HiddenReminder")
+        before = self._chat("Upcoming Reminders & Schedule")
+        self.assertNotContains(before, "CancelledReminder")
+        self.assertContains(before, med.name)
+        self.assertNotContains(before, "HiddenReminder")
+        self.assertNotContains(before, "ExpiredReminder")
+        self.client.post(reverse("delete_medicine"), {"med_id": med.pk})
+        self.assertFalse(MedicineSchedule.objects.filter(pk=med.pk).exists())
+        self.assertNotContains(self._chat("What's still pending?"), med.name)
+        self.assertNotContains(self._chat("My medicine schedule"), med.name)
+
+    def _assessment(self, prompt="", symptoms=()):
+        response = self.client.post(
+            reverse("ai_bot"), {"prompt": prompt, "symptoms": symptoms},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        return response.json()
+
+    def test_bot_keeps_symptom_context(self):
+        self._register_user()
+        page = self.client.get(reverse("ai_bot"))
+        self.assertContains(page, "Local mode")
+        self.assertContains(page, "General guidance only. For emergencies, seek immediate care.")
+        self.assertContains(page, 'data-prompt="Symptom Assessment"')
+        self.assertNotContains(page, "Check symptoms &amp; wellness")
+        intro = self._assessment("Symptom Assessment")
+        self.assertEqual(intro["choices"], [
+            "Headache", "Body pain", "Fever", "Cough", "Sore throat", "Tiredness", "Vomiting",
+            "Shortness of breath", "Chest pain", "Dizziness", "Joint or back pain", "Skin rash or itching",
+            "Stomach pain", "Peeing more often", "Swollen arms or legs", "Unexplained weight loss",
+            "Numbness or tingling",
+        ])
+        self.assertEqual(intro["html"].count('type="checkbox"'), 17)
+        self.assertIn("Analyze Symptoms", intro["html"])
+        result = self._assessment("A headache")
+        self.assertEqual(result["symptoms"], ["Headache"])
+        response = self._assessment("Two days, mild")
+        self.assertEqual(response["symptoms"], ["Headache"])
+        self.assertIn("not a diagnosis", response["reply"])
+        self.assertIn("Two days, mild", response["html"])
+
+    def test_assessment_routes_every_choice(self):
+        self._register_user()
+        choices = self._assessment("Symptom Assessment")["choices"]
+        expected = [
+            "Neurologist", "General Physician", "General Physician", "Pulmonologist", "ENT Specialist",
+            "General Physician", "Gastroenterologist", "Pulmonologist", "Cardiologist", "Neurologist",
+            "Orthopedic", "Dermatologist", "Gastroenterologist", "Urologist", "Internal Medicine",
+            "Internal Medicine", "Neurologist",
+        ]
+        for symptom, specialty in zip(choices, expected, strict=True):
+            with self.subTest(symptom=symptom):
+                result = self._assessment(symptoms=[symptom])
+                self.assertEqual(result["symptoms"], [symptom])
+                self.assertEqual(result["recommended_specialty"], specialty)
+                self.assertTrue(result["conditions"])
+                doctor = Doctor.objects.get(pk=result["doctor"]["id"], status=Doctor.STATUS_AVAILABLE)
+                available = Doctor.objects.filter(specialty=specialty, status=Doctor.STATUS_AVAILABLE).exists()
+                self.assertEqual(doctor.specialty, specialty if available else "General Physician")
+                self.assertIn(doctor.hospital, result["html"])
+                self.assertIn(f"?doctor_id={doctor.slug}", result["html"])
+                if symptom in ("Chest pain", "Shortness of breath"):
+                    self.assertTrue(result["follow_up_only"])
+                    self.assertLess(result["html"].index("emergency services"), result["html"].index("<details>"))
+
+    def test_assessment_combined_and_typed_symptoms(self):
+        self._register_user()
+        self.assertEqual(self._assessment("joint pain")["doctor"]["slug"], "dr_rohan")
+        session = self.client.session
+        session["bot_state"] = {"topic": "assessment_result", "selected": ["Fatigue"]}
+        session.save()
+        self.assertEqual(self._assessment("Since yesterday")["symptoms"], ["Tiredness"])
+        result = self._assessment(symptoms=["Tiredness", "Peeing more often"])
+        self.assertEqual(result["recommended_specialty"], "Endocrinologist")
+        self.assertIn("Diabetes", result["conditions"])
+        for choices in (["Chest pain", "Shortness of breath"], ["Skin rash or itching", "Shortness of breath"]):
+            result = self._assessment(symptoms=choices)
+            self.assertTrue(result["urgent"])
+            self.assertIsNone(result["doctor"])
+            self.assertNotIn("Book Appointment with", result["html"])
+
+    def test_booking_previews_three_doctors_and_filters_all_specialties(self):
+        self._register_user()
+        extra = Doctor.objects.create(slug="dr_test", name="Dr. Test", specialty="Pulmonologist",
+                                      hospital="Test Clinic", location="Kochi", featured=False)
+        response = self.client.get(reverse("dr_booking"))
+        self.assertFalse(response.context["show_all"])
+        self.assertEqual(len(response.context["doctors"]), Doctor.objects.count())
+        self.assertContains(response, '<article class="doc-card">', count=3)
+        self.assertContains(response, '<article class="doc-card" hidden>', count=Doctor.objects.count() - 3)
+        self.assertContains(response, 'aria-controls="doctorList"')
+        self.assertNotContains(response, 'class="spec-pill active"')
+        self.assertContains(response, f'href="{reverse("dr_booking")}?view=all"')
+        expanded = self.client.get(reverse("dr_booking"), {"view": "all"})
+        self.assertContains(expanded, 'class="spec-pill active" aria-current="page"')
+        self.assertContains(expanded, '<article class="doc-card">', count=Doctor.objects.count())
+        self.assertNotContains(expanded, 'aria-controls="doctorList"')
+        self.assertContains(response, 'data-doc-id="dr_rohan"')
+        self.assertContains(response, '<option value="Pulmonologist"')
+        self.assertEqual(self._assessment(symptoms=["Cough"])["doctor"]["id"], extra.pk)
+        filtered = self.client.get(reverse("dr_booking"), {"specialty": extra.specialty})
+        self.assertEqual(filtered.context["doctors"], [extra])
+        self.assertContains(filtered, 'class="spec-pill active"', count=1)
+        self.assertNotContains(filtered, 'aria-controls="doctorList"')
+        self.assertContains(filtered, '<article class="doc-card">', count=1)
+
+    def test_assessment_opens_recommended_doctor(self):
+        self._register_user()
+        self._assessment("Symptom Assessment")
+        result = self._assessment("Since yesterday", ["Headache", "Nausea"])
+        doctor = Doctor.objects.get(slug="dr_vikram")
+        self.assertEqual(result["recommended_specialty"], "Neurologist")
+        self.assertEqual(result["doctor"]["id"], doctor.pk)
+        self.assertIn("Migraine", result["conditions"][0])
+        disclaimer = (
+            "This analysis is based solely on the symptoms provided and is not a diagnostic. "
+            "If symptoms persist or worsen, please consult a healthcare professional directly."
+        )
+        self.assertLess(result["html"].index(disclaimer), result["html"].index("Recommended specialty"))
+        self.assertIn("Book Appointment with " + doctor.name, result["html"])
+        url = result["doctor"]["booking_url"]
+        self.assertEqual(url, reverse("dr_booking") + "?doctor_id=" + doctor.slug)
+        self.assertIn(f'href="{url}"', result["html"])
+        page = self.client.get(url)
+        self.assertEqual(page.context["selected_doctor"], doctor)
+        self.assertContains(page, 'class="modal-backdrop open" id="bookModal"')
+        self.assertContains(page, f'id="bookDoctorId" value="{doctor.slug}"')
+        self.assertContains(page, f'id="bookDoctorName">{doctor.name}')
+        self.assertFalse(Appointment.objects.exists())
+        doctor.status = Doctor.STATUS_BUSY
+        doctor.save(update_fields=["status"])
+        self.assertIsNone(self.client.get(url).context["selected_doctor"])
+
+    def test_assessment_fallback_and_no_available_doctors(self):
+        self._register_user()
+        self._assessment("Symptom Assessment")
+        result = self._assessment("Persistent heartburn", ["Nausea"])
+        self.assertEqual(result["recommended_specialty"], "Gastroenterologist")
+        self.assertEqual(result["doctor"]["specialty"], "General Physician")
+        self.assertTrue(result["doctor"]["fallback"])
+        Doctor.objects.update(status=Doctor.STATUS_BUSY)
+        result = self._assessment(symptoms=["Fatigue", "Body pain"])
+        self.assertIsNone(result["doctor"])
+        self.assertIn("No matching specialist", result["html"])
+        self.assertNotIn("Book Appointment with", result["html"])
+
+    def test_assessment_prioritizes_emergency_signs(self):
+        self._register_user()
+        result = self._assessment("Sudden severe headache and new weakness", ["Headache"])
+        self.assertTrue(result["urgent"])
+        self.assertIn("emergency services", result["red_flags"])
+        self.assertIsNone(result["doctor"])
+        self.assertNotIn("Book Appointment with", result["html"])
+        invalid = self.client.post(reverse("ai_bot"), {"symptoms": ["Unknown"]})
+        self.assertEqual(invalid.status_code, 400)
+
+    @override_settings(GROQ_API_KEY="test-only", GROQ_CHAT_MODEL="test-chat")
+    @patch("healthmeate.services.groq_api.requests.post")
+    def test_groq_context_and_restart(self, post):
+        self._register_user()
+        post.return_value.json.return_value = {"choices": [{"message": {"content": "Tell me more."}}]}
+        self.assertContains(self._chat("I need help winding down"), "Tell me more.")
+        self._chat("Upcoming bookings")
+        self._chat("Could you suggest another way to unwind?")
+        args, kwargs = post.call_args
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(args[0], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-only")
+        self.assertEqual(kwargs["json"]["model"], "test-chat")
+        self.assertIn("Chest pain → Cardiologist", kwargs["json"]["messages"][0]["content"])
+        self.assertIn("Joint or back pain → Orthopedic", kwargs["json"]["messages"][0]["content"])
+        turns = kwargs["json"]["messages"]
+        self.assertEqual([m["role"] for m in turns], ["system", "user", "assistant", "user"])
+        self.assertEqual(turns[1]["content"], "I need help winding down")
+        self._chat("List available doctors")
+        session = self.client.session
+        session["pending_prescription_reminders"] = {"message_id": 99}
+        session.save()
+        response = self.client.post(reverse("start_bot"), HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("bot_state", self.client.session)
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        self.assertEqual(len(self.client.session["bot_chat_history"]), 1)
+        self._chat("The second one")
+        self.assertEqual(len(post.call_args.kwargs["json"]["messages"]), 2)
+        self.client.post(reverse("ai_bot"), {"prompt": "start over"})
+        self.assertNotIn("bot_state", self.client.session)
+        self.assertEqual(len(self.client.session["bot_chat_history"]), 1)
+        self.client.post(reverse("reset_chat"))
+        self.assertNotIn("bot_chat_history", self.client.session)
+
+    @override_settings(GROQ_API_KEY="test-only")
+    @patch("healthmeate.services.groq_api.requests.post")
+    def test_groq_failure_and_invalid_prescriptions(self, post):
+        self._register_user()
+        page = self.client.get(reverse("ai_bot"))
+        self.assertContains(page, "Groq enabled")
+        self.assertNotContains(page, "test-only")
+        post.side_effect = requests.Timeout("private error")
+        response = self._chat("Hello")
+        self.assertNotContains(response, "private error")
+        self.assertNotContains(response, "test-only")
+        upload = SimpleUploadedFile("vitamin.png", b"invalid", content_type="image/png")
+        response = self.client.post(reverse("ai_bot"), {"prescription_file": upload}, follow=True)
+        self.assertContains(response, "No reminders were added")
+        self.assertNotIn("pending_prescription_reminders", self.client.session)
+        self.assertFalse(MedicineSchedule.objects.exists())
+
+    @override_settings(GROQ_API_KEY="test-only", GROQ_VISION_MODEL="test-vision")
+    @patch("healthmeate.services.groq_api.requests.post")
+    def test_groq_vision(self, post):
+        import json
+        from PIL import Image
+        self._register_user()
+        image = BytesIO()
+        Image.new("RGB", (32, 32)).save(image, "PNG")
+        post.return_value.json.return_value = {"choices": [{"message": {
+            "content": json.dumps({"medicines": RX_SAMPLE}),
+        }}]}
+        upload = SimpleUploadedFile("rx.png", image.getvalue(), content_type="image/png")
+        self.client.post(reverse("ai_bot"), {"prescription_file": upload})
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["model"], "test-vision")
+        self.assertTrue(payload["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+        pending = self.client.session["pending_prescription_reminders"]
+        self.assertEqual(pending["items"][0]["name"], "Test reminder")
+        self.assertFalse(MedicineSchedule.objects.exists())
+
+    @override_settings(GROQ_API_KEY="test-only")
+    @patch("healthmeate.services.groq_api.requests.post")
+    def test_doctor_followups_and_live_slot_confirmation(self, post):
+        self._register_user()
+        self.assertContains(self._chat("Which doctors are available?"), "Dr. Priya")
+        self.assertContains(self._chat("Can I book one?"), "Which doctor should I check?")
+        self.assertContains(self._chat("The second one"), "Dr. Priya")
+        self.assertContains(self._chat("Check availability"), "Confirm booking")
+        self.assertFalse(Appointment.objects.exists())
+        offer = self.client.session["bot_state"]["data"]
+        doctor = Doctor.objects.get(pk=offer["doctor_id"])
+        other = User.objects.create_user(username="other")
+        occupied = Appointment.objects.create(
+            user=other, doctor=doctor, appointment_date=offer["date"], appointment_time=offer["time"],
+        )
+        self.assertContains(self._chat("Confirm booking"), "slot has changed")
+        self.assertEqual(Appointment.objects.count(), 1)
+        occupied.delete()
+        self.assertContains(self._chat("Check availability"), "Confirm booking")
+        self.assertContains(self._chat("Confirm booking"), "is confirmed")
+        visit = Appointment.objects.get()
+        self.assertEqual(visit.doctor, doctor)
+        self.assertContains(self._chat("Upcoming bookings"), doctor.name)
+        self.client.post(reverse("cancel_booking"), {"appointment_id": visit.pk})
+        self.assertNotContains(self._chat("Upcoming bookings"), doctor.name)
+        post.assert_not_called()
+
+    @patch("healthmeate.services.groq_api.read_prescription", return_value=RX_SAMPLE)
+    def test_ai_bot_prompt_upload_edit_and_sync(self, read_prescription):
         self._register_user()
         user = User.objects.get(email="arjun@example.com")
 
@@ -263,7 +606,8 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertEqual(fresh_bot.status_code, 200)
         self.assertNotContains(fresh_bot, "vitamin_rx.png")
 
-    def test_ai_bot_prescription_confirm_syncs_google_calendar(self):
+    @patch("healthmeate.services.groq_api.read_prescription", return_value=RX_SAMPLE)
+    def test_ai_bot_prescription_confirm_syncs_google_calendar(self, read_prescription):
         from unittest.mock import MagicMock, patch
 
         self._register_user()
@@ -496,6 +840,24 @@ class HealthMateAuthAndFlowTests(TestCase):
         resp = self.client.post(reverse("toggle_medicine"), {"med_id": med_one.id})
         self.assertEqual(resp.status_code, 404)
 
+    def test_theme_controls_across_layouts(self):
+        def check_theme(response, status=200):
+            self.assertContains(response, 'js/theme.js', count=1, status_code=status)
+            self.assertContains(response, 'css/theme.css', count=1, status_code=status)
+            self.assertContains(response, 'id="themeToggle"', count=1, status_code=status)
+            self.assertLess(response.content.index(b'js/theme.js'), response.content.index(b'<body'))
+
+        check_theme(self.client.get(reverse("login")))
+        with self.settings(DEBUG=False, ALLOWED_HOSTS=["*"]):
+            check_theme(self.client.get("/theme-missing-page/"), 404)
+        self._register_user()
+        for page in ("dashboard", "dr_booking", "ai_bot", "workout_plans", "reports", "profile", "settings"):
+            response = self.client.get(reverse(page))
+            check_theme(response)
+            self.assertContains(response, 'id="themeSystem"', count=1)
+            html = response.content.decode()
+            self.assertLess(html.index('id="themeToggle"'), html.index('id="notifToggle"'))
+
     def test_seo_meta_favicon_footer_contacts_mobile_and_404(self):
         current_year = str(timezone.localdate().year)
 
@@ -509,7 +871,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             html = resp.content.decode("utf-8")
             self.assertIn('name="description"', html)
             self.assertIn("favicon.svg", html)
-            self.assertIn('href="tel:+919876543210"', html)
+            self.assertIn('href="tel:+911234567890">+91 12345 67890</a>', html)
             self.assertIn('href="mailto:support@healthmate.app"', html)
             self.assertIn(current_year, html)
             self.assertNotIn('href="#"', html)
@@ -524,7 +886,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             self.assertIn('id="sidebarToggle"', html)
             self.assertIn('id="sidebarBackdrop"', html)
             self.assertIn('class="site-footer"', html)
-            self.assertIn('href="tel:+919876543210"', html)
+            self.assertIn('href="tel:+911234567890">+91 12345 67890</a>', html)
             self.assertIn('href="mailto:support@healthmate.app"', html)
             self.assertIn(current_year, html)
             self.assertNotIn('href="#"', html)
@@ -533,7 +895,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             r404 = self.client.get("/definitely-missing-page-404/")
             self.assertEqual(r404.status_code, 404)
             self.assertContains(r404, "Page Not Found", status_code=404)
-            self.assertContains(r404, 'href="tel:+919876543210"', status_code=404)
+            self.assertContains(r404, 'href="tel:+911234567890">+91 12345 67890</a>', status_code=404)
 
     def test_image_compression_and_messages_feedback(self):
         from PIL import Image
@@ -571,3 +933,47 @@ class HealthMateAuthAndFlowTests(TestCase):
         med = MedicineSchedule.objects.get(user=user, name="Aspirin")
         tog = self.client.post(reverse("toggle_medicine"), {"med_id": med.id}, follow=True)
         self.assertContains(tog, "Aspirin marked as Taken.")
+
+    def test_register_csrf_across_origins_and_proxy(self):
+        from django.test import Client
+
+        # Enforce real Django CSRF checks across hosts/proxies
+        c = Client(enforce_csrf_checks=True, HTTP_HOST="localhost:8000")
+        get_resp = c.get(reverse("register"))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertIn("csrftoken", get_resp.cookies)
+        self.assertIn("no-store", get_resp.get("Cache-Control", ""))
+        match = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', get_resp.content.decode())
+        self.assertIsNotNone(match)
+        token = match.group(1)
+
+        # Trusted HTTPS tunnel origin (e.g., DevTunnels) without X-Forwarded-Proto
+        tunnel_resp = c.post(
+            reverse("register"),
+            {
+                "full_name": "Tunnel User",
+                "email": "tunnel@example.com",
+                "password": "password123",
+                "csrfmiddlewaretoken": token,
+            },
+            HTTP_ORIGIN="https://my-app-8000.inc1.devtunnels.ms",
+            HTTP_HOST="my-app-8000.inc1.devtunnels.ms",
+        )
+        self.assertEqual(tunnel_resp.status_code, 302)
+
+        # Custom HTTPS proxy host with X-Forwarded-Proto
+        c2 = Client(enforce_csrf_checks=True, HTTP_HOST="custom.example.com")
+        g2 = c2.get(reverse("register"), HTTP_X_FORWARDED_PROTO="https")
+        tok2 = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', g2.content.decode()).group(1)
+        proxy_resp = c2.post(
+            reverse("register"),
+            {
+                "full_name": "Proxy User",
+                "email": "proxy@example.com",
+                "password": "password123",
+                "csrfmiddlewaretoken": tok2,
+            },
+            HTTP_X_FORWARDED_PROTO="https",
+            HTTP_ORIGIN="https://custom.example.com",
+        )
+        self.assertEqual(proxy_resp.status_code, 302)

@@ -3,8 +3,8 @@
   overflow: hidden;
   border-radius: 20px;
   padding: 28px 34px;
-  background: linear-gradient(125deg, #D8F3DC 0%, #E7F3E9 55%, #F2EDE4 100%);
-  border: 1px solid #C9DFCE;
+  background: linear-gradient(125deg, var(--green-soft) 0%, var(--green-tint) 55%, var(--hero-end) 100%);
+  border: 1px solid var(--green-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,8 +18,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 60% 120%, rgba(255, 255, 255, 0.45) 0%, transparent 55%),
-    radial-gradient(circle at 82% -20%, rgba(255, 255, 255, 0.4) 0%, transparent 45%);
+    radial-gradient(circle at 60% 120%, var(--hero-glow) 0%, transparent 55%),
+    radial-gradient(circle at 82% -20%, var(--hero-glow) 0%, transparent 45%);
   pointer-events: none;
 }
 
@@ -31,14 +31,14 @@
 .hero-copy h1 {
   font-size: 2.05rem;
   font-weight: 800;
-  color: #1B4332;
+  color: var(--brand);
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
 
 .hero-copy p {
   font-size: 1rem;
-  color: #1F2421;
+  color: var(--ink);
   margin-top: 6px;
 }
 
@@ -71,8 +71,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 999px;
   padding: 10px 16px;
   box-shadow: 0 3px 12px rgba(31, 36, 33, 0.03);
@@ -83,17 +83,17 @@
   outline: none;
   width: 100%;
   font-size: 0.92rem;
-  color: #1F2421;
+  color: var(--ink);
   background: transparent;
 }
 
 .filter-select {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 999px;
   padding: 10px 14px;
   font-size: 0.9rem;
-  color: #1F2421;
+  color: var(--ink);
   font-weight: 500;
   outline: none;
   cursor: pointer;
@@ -104,8 +104,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #D96B43;
-  color: #FFFFFF;
+  background: var(--action);
+  color: var(--on-solid);
   border: none;
   border-radius: 999px;
   padding: 11px 18px;
@@ -116,7 +116,7 @@
 }
 
 .filter-submit-btn:hover {
-  background: #C45932;
+  background: var(--action-hover);
 }
 
 /* Specialty Pills */
@@ -131,9 +131,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
-  color: #1F2421;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
   text-decoration: none;
   padding: 9px 14px;
   border-radius: 14px;
@@ -144,19 +144,19 @@
 }
 
 .spec-pill svg {
-  color: #1B4332;
+  color: var(--brand);
   flex-shrink: 0;
 }
 
 .spec-pill:hover {
-  border-color: #1B4332;
-  background: #F4F9F5;
+  border-color: var(--brand);
+  background: var(--green-tint);
 }
 
 .spec-pill.active {
-  background: #1B4332;
-  border-color: #1B4332;
-  color: #FFFFFF;
+  background: var(--green-solid);
+  border-color: var(--brand);
+  color: var(--on-solid);
   font-weight: 600;
   box-shadow: 0 6px 16px rgba(27, 67, 50, 0.24);
 }
@@ -168,6 +168,8 @@
 /* Main Grid */
 .booking-layout {
   margin-top: 18px;
+  border-top: 2px solid var(--field-line);
+  padding-top: 18px;
   display: grid;
   grid-template-columns: 1fr 252px;
   gap: 18px;
@@ -181,14 +183,31 @@
 }
 
 .doc-card {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 16px;
   box-shadow: 0 6px 18px rgba(31, 36, 33, 0.04);
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.doc-card[hidden], .more-doctors[hidden] {
+  display: none;
+}
+
+.doctors-grid .more-doctors {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 12px 24px;
+  color: var(--brand);
+  border-radius: 24px;
+}
+
+.more-doctors svg {
+  vertical-align: middle;
+  margin-left: 6px;
 }
 
 .doc-card-top {
@@ -203,7 +222,7 @@
   border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
-  background: #EFECE4;
+  background: var(--subtle);
 }
 
 .doc-head-info {
@@ -225,25 +244,25 @@
 }
 
 .badge-avail {
-  background: #D8F3DC;
-  color: #1B4332;
+  background: var(--green-soft);
+  color: var(--brand);
 }
 
 .badge-busy {
-  background: #EFECE4;
-  color: #5C6660;
+  background: var(--subtle);
+  color: var(--muted);
 }
 
 .doc-name {
   font-size: 1.08rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
   line-height: 1.2;
 }
 
 .doc-spec {
   font-size: 0.84rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-top: 2px;
 }
 
@@ -253,16 +272,16 @@
   gap: 4px;
   font-size: 0.82rem;
   margin-top: 6px;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .doc-rating .star {
-  color: #D96B43;
+  color: var(--accent);
   font-size: 0.95rem;
 }
 
 .doc-rating strong {
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .doc-meta-list {
@@ -270,7 +289,7 @@
   flex-direction: column;
   gap: 7px;
   padding-top: 6px;
-  border-top: 1px solid #EFECE4;
+  border-top: 1px solid var(--subtle);
 }
 
 .doc-meta-item {
@@ -278,7 +297,7 @@
   align-items: center;
   gap: 8px;
   font-size: 0.83rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .doc-fee-line {
@@ -288,8 +307,8 @@
 .fee-tag {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #1B4332;
-  background: #D8F3DC;
+  color: var(--brand);
+  background: var(--green-soft);
   padding: 3px 9px;
   border-radius: 8px;
 }
@@ -314,25 +333,25 @@
 }
 
 .btn-doc-outline {
-  background: #FFFFFF;
-  color: #1F2421;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .btn-doc-outline:hover {
-  background: #FAF8F5;
-  border-color: #1B4332;
+  background: var(--page);
+  border-color: var(--brand);
 }
 
 .btn-doc-primary {
-  background: #D96B43;
-  color: #FFFFFF;
-  border: 1px solid #D96B43;
+  background: var(--action);
+  color: var(--on-solid);
+  border: 1px solid var(--action);
 }
 
 .btn-doc-primary:hover {
-  background: #C45932;
-  border-color: #C45932;
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 
 /* Right Sidebar */
@@ -343,8 +362,8 @@
 }
 
 .aside-card {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D6;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 18px;
   box-shadow: 0 6px 18px rgba(31, 36, 33, 0.04);
@@ -360,7 +379,7 @@
 .aside-head h3 {
   font-size: 1.02rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .your-booking-doc {
@@ -380,12 +399,12 @@
 .yb-name {
   font-weight: 700;
   font-size: 0.95rem;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .yb-spec {
   font-size: 0.8rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .yb-meta-row {
@@ -393,7 +412,7 @@
   align-items: center;
   gap: 8px;
   font-size: 0.84rem;
-  color: #5C6660;
+  color: var(--muted);
   margin-bottom: 6px;
 }
 
@@ -404,9 +423,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: #FDF0EC;
-  color: #B44320;
-  border: 1px solid #F4C4B4;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-line);
   border-radius: 9px;
   padding: 8px 12px;
   font-size: 0.84rem;
@@ -415,12 +434,12 @@
 }
 
 .btn-cancel-booking:hover {
-  background: #FAE1D9;
+  background: var(--danger-hover);
 }
 
 .no-booking-text {
   font-size: 0.85rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .help-top {
@@ -434,7 +453,7 @@
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: #D8F3DC;
+  background: var(--green-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,25 +463,25 @@
 .help-top h3 {
   font-size: 1rem;
   font-weight: 700;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .help-top p {
   font-size: 0.8rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .help-top strong {
   font-size: 0.88rem;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .btn-support-full {
   display: block;
   width: 100%;
   text-align: center;
-  background: #1B4332;
-  color: #FFFFFF;
+  background: var(--green-solid);
+  color: var(--on-solid);
   text-decoration: none;
   padding: 10px 14px;
   border-radius: 10px;
@@ -471,20 +490,20 @@
 }
 
 .btn-support-full:hover {
-  background: #122E22;
+  background: var(--green-hover);
 }
 
 .empty-doctors-card {
   grid-column: 1 / -1;
-  background: #FFFFFF;
+  background: var(--surface);
   border-radius: 18px;
   padding: 32px;
   text-align: center;
-  border: 1px solid #E6E1D6;
+  border: 1px solid var(--line);
 }
 
 .empty-doctors-card p {
-  color: #5C6660;
+  color: var(--muted);
   margin: 8px 0 16px;
 }
 
@@ -494,15 +513,15 @@
   flex-direction: column;
   gap: 8px;
   font-size: 0.9rem;
-  color: #1F2421;
+  color: var(--ink);
   margin-bottom: 18px;
 }
 
 .prof-bio {
   margin-top: 6px;
   padding-top: 10px;
-  border-top: 1px solid #EFECE4;
-  color: #5C6660;
+  border-top: 1px solid var(--subtle);
+  color: var(--muted);
 }
 
 .book-modal-form {
@@ -515,8 +534,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #FAF8F5;
-  border: 1px solid #E6E1D6;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 14px;
   margin-bottom: 4px;
@@ -524,12 +543,12 @@
 
 .small-muted {
   font-size: 0.82rem;
-  color: #5C6660;
+  color: var(--muted);
 }
 
 .book-fee-pill {
-  background: #D8F3DC;
-  color: #1B4332;
+  background: var(--green-soft);
+  color: var(--brand);
   font-weight: 700;
   font-size: 0.92rem;
   padding: 4px 10px;
@@ -539,17 +558,17 @@
 .book-modal-form label {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #1F2421;
+  color: var(--ink);
 }
 
 .book-modal-form input,
 .book-modal-form select {
   padding: 9px 12px;
-  border: 1px solid #E6E1D6;
+  border: 1px solid var(--line);
   border-radius: 10px;
   font-size: 0.92rem;
-  background: #FAF8F5;
-  color: #1F2421;
+  background: var(--page);
+  color: var(--ink);
   outline: none;
 }
 
@@ -582,7 +601,7 @@
 
 .extra-booking-row {
   padding: 6px 0;
-  border-bottom: 1px dashed #EFECE4;
+  border-bottom: 1px dashed var(--subtle);
 }
 
 .extra-booking-row:last-child {

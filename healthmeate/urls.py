@@ -1,10 +1,11 @@
 from django.urls import path
 from django.views.generic import RedirectView
-from . import views
+from . import guest, views
 
 urlpatterns = [
     path("favicon.ico", RedirectView.as_view(url="/static/images/favicon.svg", permanent=True), name="favicon"),
     # ── Authentication (Opening flow) ──────────────────────────────────────────
+    path("login/guest/", guest.start_guest, name="guest_login"),
     path("login/", views.login_view, name="login"),
     path("register/", views.register_view, name="register"),
     path("forgot-password/", views.forgot_password_view, name="forgot_password"),

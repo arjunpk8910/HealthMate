@@ -2,6 +2,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import (
@@ -163,13 +164,33 @@ def ensure_doctors_seeded():
         doc.save(update_fields=["avatar"])
 
 
+def upcoming_appointments(user):
+    now = timezone.localtime()
+    return Appointment.objects.filter(
+        Q(appointment_date__gt=now.date())
+        | Q(appointment_date=now.date(), appointment_time__gte=now.time()),
+        user=user,
+        status=Appointment.STATUS_SCHEDULED,
+    ).select_related("doctor")
+
+
+def active_medicines(user, day):
+    return MedicineSchedule.objects.filter(
+        Q(start_date__isnull=True) | Q(start_date__lte=day),
+        Q(end_date__isnull=True) | Q(end_date__gte=day),
+        user=user,
+        is_active=True,
+        status__in=["Pending", "Synced", "Taken"],
+    )
+
+
 def build_welcome_chat_message():
     """Return an ephemeral session-only welcome message dict for the AI Health Bot."""
     return {
         "id": 1,
         "role": "assistant",
         "msg_type": "welcome_options",
-        "text": "Select an option below or upload your prescription to set medicine alarms:",
+        "text": "What would you like help with today? Ask a question or choose a starting point below.",
         "time_label": timezone.localtime().strftime("%I:%M %p").lstrip("0").lower(),
         "payload_json": {
             "options": [

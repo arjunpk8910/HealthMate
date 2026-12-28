@@ -17,12 +17,12 @@
   .settings-header h1 {
     font-size: 1.85rem;
     font-weight: 700;
-    color: #1F2421;
+    color: var(--ink);
     letter-spacing: -0.02em;
   }
   .settings-header p {
     font-size: 0.94rem;
-    color: #5C6660;
+    color: var(--muted);
     margin-top: 2px;
   }
   .settings-grid {
@@ -32,8 +32,8 @@
     align-items: start;
   }
   .settings-card {
-    background: #FFFFFF;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 18px;
     padding: 24px;
     box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
@@ -42,10 +42,10 @@
   .settings-card h2 {
     font-size: 1.08rem;
     font-weight: 700;
-    color: #1F2421;
+    color: var(--ink);
     padding-bottom: 12px;
     margin-bottom: 18px;
-    border-bottom: 1px solid #EFECE4;
+    border-bottom: 1px solid var(--subtle);
   }
   .passport-wrap {
     display: flex;
@@ -57,8 +57,8 @@
     width: 132px;
     height: 164px;
     border-radius: 14px;
-    border: 2px solid #E6E1D6;
-    background: #FAF8F5;
+    border: 2px solid var(--line);
+    background: var(--page);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -74,8 +74,8 @@
   .passport-initials {
     font-size: 2.2rem;
     font-weight: 800;
-    color: #1B4332;
-    background: #D8F3DC;
+    color: var(--brand);
+    background: var(--green-soft);
     width: 100%;
     height: 100%;
     display: flex;
@@ -84,18 +84,18 @@
   }
   .passport-hint {
     font-size: 0.8rem;
-    color: #5C6660;
+    color: var(--muted);
     text-align: center;
     line-height: 1.4;
   }
   .photo-file-input {
     width: 100%;
     padding: 9px 10px;
-    border: 1px dashed #B7B0A2;
+    border: 1px dashed var(--field-line);
     border-radius: 10px;
-    background: #FAF8F5;
+    background: var(--page);
     font-size: 0.84rem;
-    color: #1F2421;
+    color: var(--ink);
   }
   .btn-row {
     display: flex;
@@ -104,8 +104,8 @@
     width: 100%;
   }
   .btn-terra {
-    background: #D96B43;
-    color: #FFFFFF;
+    background: var(--action);
+    color: var(--on-solid);
     border: none;
     border-radius: 10px;
     padding: 10px 18px;
@@ -117,12 +117,12 @@
     transition: background-color 0.15s ease;
   }
   .btn-terra:hover {
-    background: #C45932;
+    background: var(--action-hover);
   }
   .btn-stone {
-    background: #FFFFFF;
-    color: #1F2421;
-    border: 1px solid #E6E1D6;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 16px;
     font-size: 0.88rem;
@@ -135,13 +135,13 @@
     justify-content: center;
   }
   .btn-stone:hover {
-    background: #FAF8F5;
-    border-color: #1B4332;
+    background: var(--page);
+    border-color: var(--brand);
   }
   .btn-danger-soft {
-    background: #FDF0EC;
-    color: #B44320;
-    border: 1px solid #F4C4B4;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger-line);
     border-radius: 10px;
     padding: 10px 14px;
     font-size: 0.86rem;
@@ -165,7 +165,7 @@
   .field-group label {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #5C6660;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
@@ -174,10 +174,10 @@
   .field-group textarea {
     width: 100%;
     padding: 10px 12px;
-    border: 1.5px solid #E6E1D6;
+    border: 1.5px solid var(--line);
     border-radius: 10px;
-    background: #FAF8F5;
-    color: #1F2421;
+    background: var(--page);
+    color: var(--ink);
     font-size: 0.92rem;
     font-family: inherit;
     outline: none;
@@ -185,8 +185,8 @@
   .field-group input:focus,
   .field-group select:focus,
   .field-group textarea:focus {
-    border-color: #1B4332;
-    background: #FFFFFF;
+    border-color: var(--brand);
+    background: var(--surface);
   }
   .field-group textarea {
     min-height: 76px;
@@ -200,8 +200,8 @@
     gap: 12px;
     padding: 14px 16px;
     border-radius: 12px;
-    background: #FAF8F5;
-    border: 1px solid #E6E1D6;
+    background: var(--page);
+    border: 1px solid var(--line);
     margin-bottom: 16px;
   }
   .status-chip {
@@ -214,12 +214,12 @@
     font-weight: 700;
   }
   .status-chip.connected {
-    background: #D8F3DC;
-    color: #1B4332;
+    background: var(--green-soft);
+    color: var(--brand);
   }
   .status-chip.unlinked {
-    background: #EFECE4;
-    color: #5C6660;
+    background: var(--subtle);
+    color: var(--muted);
   }
   .pref-check-row {
     display: flex;
@@ -227,13 +227,13 @@
     gap: 10px;
     margin-bottom: 14px;
     font-size: 0.92rem;
-    color: #1F2421;
+    color: var(--ink);
     cursor: pointer;
   }
   .pref-check-row input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    accent-color: #1B4332;
+    accent-color: var(--brand);
   }
   @media (max-width: 960px) {
     .settings-grid {
@@ -309,8 +309,8 @@
       <h2>Connected Accounts &amp; Sync</h2>
       <div class="google-status-box">
         <div>
-          <strong style="display:block; font-size:0.92rem; color:#1F2421;">Google OAuth Account</strong>
-          <span style="font-size:0.8rem; color:#5C6660;">
+          <strong style="display:block; font-size:0.92rem; color:var(--ink);">Google OAuth Account</strong>
+          <span style="font-size:0.8rem; color:var(--muted);">
             {% if profile.google_sub %}
               Linked ({{ request.user.email }})
             {% else %}
@@ -327,8 +327,8 @@
 
       <div class="google-status-box">
         <div>
-          <strong style="display:block; font-size:0.92rem; color:#1F2421;">Google Calendar Sync</strong>
-          <span style="font-size:0.8rem; color:#5C6660;">
+          <strong style="display:block; font-size:0.92rem; color:var(--ink);">Google Calendar Sync</strong>
+          <span style="font-size:0.8rem; color:var(--muted);">
             {% if calendar_tokens_active %}
               Authorized &amp; syncing automatically
             {% elif profile.google_access_token or profile.google_refresh_token %}
@@ -386,7 +386,7 @@
 
           <div class="field-group">
             <label for="phone">Phone Number</label>
-            <input type="tel" id="phone" name="phone" value="{{ profile.phone }}" placeholder="+91 98765 43210">
+            <input type="tel" id="phone" name="phone" value="{{ profile.phone }}" placeholder="+91 12345 67890">
           </div>
 
           <div class="field-group">
@@ -453,7 +453,7 @@
             </div>
           {% else %}
             <div class="field-group full">
-              <p style="font-size:0.86rem; color:#5C6660; background:#FAF8F5; padding:10px 12px; border-radius:10px; border:1px solid #E6E1D6;">
+              <p style="font-size:0.86rem; color:var(--muted); background:var(--page); padding:10px 12px; border-radius:10px; border:1px solid var(--line);">
                 You signed up with Google. You can set a local password below if you also want to log in with email &amp; password.
               </p>
             </div>

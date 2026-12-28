@@ -4,13 +4,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% include "healthmeate/theme_head.html" %}
   <title>Page Not Found (404) — HealthMate</title>
   <meta name="description" content="The HealthMate page you requested could not be found. Return to your dashboard, doctor booking, or AI health assistant.">
   <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}?v=5">
 </head>
 <body>
   <div class="auth-bg-waves" aria-hidden="true">
@@ -21,6 +22,7 @@
   </div>
 
   <main class="auth-card" style="max-width: 460px; text-align: center;">
+    {% include "healthmeate/theme_toggle.html" %}
     <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}" class="auth-logo-wrap" aria-label="HealthMate Home">
       <svg viewBox="0 0 48 44" class="auth-heart-svg">
         <defs>
@@ -34,7 +36,7 @@
       </svg>
     </a>
 
-    <div style="display:inline-block; padding:4px 14px; border-radius:999px; background:#FDF0EC; color:#B44320; font-size:0.82rem; font-weight:700; margin-bottom:10px;">
+    <div style="display:inline-block; padding:4px 14px; border-radius:999px; background:var(--danger-soft); color:var(--danger); font-size:0.82rem; font-weight:700; margin-bottom:10px;">
       404 • Page Not Found
     </div>
     <h1 class="auth-heading">We couldn't find that page</h1>
@@ -52,7 +54,7 @@
     </div>
 
     <div class="auth-meta-footer">
-      <a href="tel:+919876543210">+91 98765 43210</a>
+      <a href="tel:+911234567890">+91 12345 67890</a>
       <span>•</span>
       <a href="mailto:support@healthmate.app">support@healthmate.app</a>
       <div style="margin-top:6px;">&copy; {% now "Y" %} HealthMate. Your Health, Our Care.</div>

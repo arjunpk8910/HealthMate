@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% include "healthmeate/theme_head.html" %}
   <title>{% block title %}HealthMate — Secure Health Portal{% endblock %}</title>
   <meta name="description" content="{% block meta_description %}Sign in or register for HealthMate to track medicine reminders, doctor consultations, workouts, and lab reports.{% endblock %}">
   <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
@@ -11,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/auth-style.css' %}?v=9">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <!-- Soft botanical wave background -->
   <div class="auth-bg-waves" aria-hidden="true">
     <svg class="auth-wave-svg" viewBox="0 0 1440 260" preserveAspectRatio="none">
@@ -23,10 +24,11 @@
   </div>
 
   <main class="auth-card">
+    {% include "healthmeate/theme_toggle.html" %}
     {% block card_content %}{% endblock %}
     <footer class="auth-meta-footer">
       <div class="auth-contact-row">
-        <a href="tel:+919876543210">+91 98765 43210</a>
+        <a href="tel:+911234567890">+91 12345 67890</a>
         <span aria-hidden="true">•</span>
         <a href="mailto:support@healthmate.app">support@healthmate.app</a>
       </div>

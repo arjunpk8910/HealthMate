@@ -1,0 +1,86 @@
+/* The system scheme applies until the user chooses an override. */
+:root { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { color-scheme: dark; }
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+:root {
+  --page: light-dark(#faf8f5, #0e1715);
+  --surface: light-dark(#fff, #192522);
+  --subtle: light-dark(#efece4, #263632);
+  --hover: light-dark(#f4f1ea, #2b3e38);
+  --line: light-dark(#e6e1d6, #384d46);
+  --field-line: light-dark(#c7c5bb, #617c73);
+  --ink: light-dark(#1f2421, #f1f6f3);
+  --muted: light-dark(#5c6660, #b3c5bd);
+  --placeholder: light-dark(#68716c, #9eb3aa);
+  --brand: light-dark(#1b4332, #90e3b9);
+  --brand-strong: light-dark(#122e22, #c0f6d9);
+  --green-solid: light-dark(#1b4332, #206348);
+  --green-hover: light-dark(#122e22, #277455);
+  --green-soft: light-dark(#d8f3dc, #214436);
+  --green-tint: light-dark(#f4f9f5, #1c332b);
+  --green-line: light-dark(#b7e4c7, #46795e);
+  --green-icon: light-dark(#1b4332, #66cfa0);
+  --on-solid: #fff;
+  --action: light-dark(#b84c25, #bd4c24);
+  --action-hover: light-dark(#a13f1b, #a53e1b);
+  --accent: light-dark(#ab421c, #ffac84);
+  --link: light-dark(#185ac3, #98c4ff);
+  --danger: light-dark(#ab3f20, #ffb49d);
+  --danger-soft: light-dark(#fdf0ec, #432720);
+  --danger-hover: light-dark(#fae1d9, #593026);
+  --danger-line: light-dark(#f4c4b4, #8e4839);
+  --warning: light-dark(#773615, #ffce93);
+  --warning-soft: light-dark(#fff6ec, #422f1d);
+  --warning-line: light-dark(#c86d39, #dc945c);
+  --overlay: light-dark(rgb(31 36 33 / 45%), rgb(0 7 5 / 72%));
+  --hero-end: light-dark(#f2ede4, #2e302a);
+  --hero-glow: light-dark(rgb(255 255 255 / 42%), rgb(106 214 152 / 9%));
+  --auth-end: light-dark(#e4ece4, #12221e);
+  --heart: light-dark(#e11d48, #ff8197);
+  --steps: light-dark(#15803d, #75dfa2);
+  --sleep: light-dark(#7c3aed, #c2a4ff);
+  --chart: light-dark(#2d6a4f, #63c897);
+  --focus: light-dark(#226148, #94ebc1);
+  accent-color: var(--brand);
+}
+
+:where(button, input, select, textarea) { font-family: inherit; }
+:where(input, textarea, select) {
+  color: var(--ink);
+  background-color: var(--page);
+}
+:where(input, textarea)::placeholder { color: var(--placeholder); opacity: 1; }
+:where(option) { color: var(--ink); background-color: var(--surface); }
+:where(button, a, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+::selection { color: var(--on-solid); background: #246348; }
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid light-dark(#ead6bd, #45655c);
+  color: light-dark(#a14914, #a1ebcf);
+  background: light-dark(#fff4df, #213f36);
+  cursor: pointer;
+}
+.theme-toggle:hover { border-color: currentColor; }
+.theme-moon, [data-theme="dark"] .theme-sun { display: none; }
+[data-theme="dark"] .theme-moon { display: block; }
+.auth-card > .theme-toggle { position: absolute; top: 14px; right: 14px; }
+.dropdown-panel .theme-system {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.theme-system input { width: 16px; height: 16px; }
