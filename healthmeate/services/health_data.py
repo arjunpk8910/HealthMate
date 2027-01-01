@@ -194,7 +194,7 @@ def build_welcome_chat_message():
         "time_label": timezone.localtime().strftime("%I:%M %p").lstrip("0").lower(),
         "payload_json": {
             "options": [
-                "Upload Prescription (Auto-Set Alarms)",
+                "Upload Prescription for Review",
                 "Upcoming Reminders & Schedule",
                 "Book or Manage Doctor Appointment",
                 "View Health Records & Reports",

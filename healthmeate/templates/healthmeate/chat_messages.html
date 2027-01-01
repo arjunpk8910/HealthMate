@@ -21,8 +21,8 @@
                 <span>31</span>
               </div>
               <div>
-                <h3>Extracted Prescription Schedule</h3>
-                <p>AI extracted from {{ item.payload_json.source_file|default:item.file_name }} (preview — not saved yet)</p>
+                <h3>{% if item.payload_json.status == "pending" %}Review prescription schedule{% else %}Prescription schedule{% endif %}</h3>
+                <p>{{ item.payload_json.source_file|default:item.file_name }}{% if item.payload_json.status == "pending" %} · No reminders saved yet{% endif %}</p>
               </div>
             </div>
 
@@ -31,6 +31,10 @@
                 <li>
                   <strong>{{ forloop.counter }}. {{ med.name }}</strong>
                   <span>{{ med.details }}</span>
+                  {% if med.uses_default_time %}
+                    <span class="rx-unclear-flag">Default reminder time. Verify dosing times with your pharmacist.</span>
+                  {% endif %}
+                  {% if med.start_date %}<span>{{ med.start_date }}{% if med.end_date %} – {{ med.end_date }}{% endif %}</span>{% endif %}
                   {% if med.unclear %}
                     <span class="rx-unclear-flag">⚠ Please verify: {{ med.unclear_note|default:"Unclear field — double-check before confirming" }}</span>
                   {% endif %}
@@ -41,32 +45,39 @@
             {% if item.payload_json.status == "cancelled" %}
               <div class="rx-status-pill rx-status-cancelled">✕ Cancelled — no reminders were saved</div>
             {% elif item.payload_json.status == "confirmed" or item.payload_json.synced %}
+              <p>Check the reminders against the original prescription. <a href="{% url 'dashboard' %}">View schedule</a></p>
               <div class="rx-status-pill rx-status-confirmed">
                 {% if item.payload_json.synced %}
                   ✓ Saved &amp; synced to your personal Google Calendar
                 {% else %}
-                  ✓ Saved to Today's Schedule (connect Google Calendar below for native alarms)
+                  ✓ Reminders active. {{ item.payload_json.synced_count|default:0 }} of {{ item.payload_json.items|length }} synced.
+                  <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}">Connect Google Calendar for native alarms</a>
                 {% endif %}
               </div>
             {% else %}
               <div class="rx-sync-note">
                 <span>🗓️</span>
-                <span>Review above, then click <strong>Confirm &amp; Set Reminders</strong> (or reply <strong>Yes</strong> / <strong>Cancel</strong>).</span>
+                {% if item.payload_json.warning %}
+                  <span>{{ item.payload_json.warning }}</span>
+                {% elif item.payload_json.needs_details %}
+                  <span>Use Edit Details to complete the missing fields before confirming. No alarms are active yet.</span>
+                {% else %}
+                  <span>Check each medicine, dose, date and time. Click Confirm to save the reminders and sync them to your connected Google Calendar.</span>
+                {% endif %}
               </div>
 
               <div class="rx-actions">
+                {% if not item.payload_json.needs_details %}
                 <form method="post" action="{% url 'sync_prescription_calendar' %}">
                   {% csrf_token %}
                   <input type="hidden" name="message_id" value="{{ item.id }}">
-                  <button type="submit" class="btn-sync-cal">
-                    Confirm &amp; Set Reminders
-                  </button>
+                  <button type="submit" class="btn-sync-cal" name="preview_id" value="{{ item.payload_json.preview_id }}">Confirm</button>
                 </form>
+                {% endif %}
                 <button
                   type="button"
                   class="btn-edit-rx js-open-edit-rx"
                   data-msg-id="{{ item.id }}"
-                  data-items='{{ item.payload_json.items|escapejs }}'
                 >
                   Edit Details
                 </button>
@@ -77,18 +88,19 @@
                     Cancel
                   </button>
                 </form>
-                <div class="rx-edit-payload" id="rx-payload-{{ item.id }}" hidden>
+                <template id="rx-payload-{{ item.id }}">
                   {% for med in item.payload_json.items %}
-                    <div
-                      class="rx-payload-row"
-                      data-name="{{ med.name }}"
-                      data-dose="{{ med.dose|default:'Daily Dose' }}"
-                      data-time="{{ med.time_label|default:'08:00 AM' }}"
-                      data-duration="{{ med.duration_days|default:7 }}"
-                      data-instructions="{{ med.instructions|default:med.details }}"
-                    ></div>
+                    <fieldset class="rx-edit-row">
+                      <legend>Reminder {{ forloop.counter }}{% if med.frequency %} · {{ med.frequency }}{% endif %}</legend>
+                      <label>Medicine<input name="med_name" value="{{ med.name }}" maxlength="150" required></label>
+                      <label>Dosage<input name="med_dose" value="{{ med.dose }}" maxlength="80" required></label>
+                      <label>Start date<input type="date" name="med_start" value="{{ med.start_date }}" required></label>
+                      <label>Days<input type="number" name="med_duration" value="{{ med.duration_days|default_if_none:'' }}" min="1" max="90" required></label>
+                      <label>Alert time<input name="med_time" value="{{ med.time_label }}" placeholder="08:00 AM" required></label>
+                      <label>Instructions<input name="med_instructions" value="{{ med.instructions }}" maxlength="200"></label>
+                    </fieldset>
                   {% endfor %}
-                </div>
+                </template>
               </div>
             {% endif %}
           </div>
@@ -159,8 +171,8 @@
             <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="Symptom Assessment">
               Symptom Assessment
             </button>
-            <button type="button" class="quick-option-btn js-quick-upload js-quick-prompt" data-prompt="Upload Prescription (Auto-Set Alarms)">
-              Upload Prescription (Auto-Set Alarms)
+            <button type="button" class="quick-option-btn js-quick-upload js-quick-prompt" data-prompt="Upload Prescription for Review">
+              Upload Prescription for Review
             </button>
             <button type="button" class="quick-option-btn js-quick-prompt" data-prompt="Upcoming Reminders & Schedule">
               Upcoming Reminders &amp; Schedule

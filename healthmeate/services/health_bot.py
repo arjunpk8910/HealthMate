@@ -1,15 +1,20 @@
+import logging
 import re
+from datetime import date, datetime
 from pathlib import Path
 
 from django.db import transaction
 from django.utils import timezone
 
 from ..models import Appointment, HealthReport, MedicineSchedule, Notification
-from . import groq_api
+from . import gemini_api, groq_api
 from .doctor_chat import doctor_reply
 from .symptom_assessment import assessment_turn
 from .google_calendar import delete_appointment_event, sync_medicine_event
 from .health_data import active_medicines, compute_weekly_stats, upcoming_appointments
+
+
+logger = logging.getLogger(__name__)
 
 
 def _format_symptom_guidance(symptoms_text: str, duration_text: str) -> str:
@@ -72,7 +77,8 @@ def _schedule_reply(user, prompt, *, appointments=True, medicines=False, previou
             lines.append(f"**Medicine reminders for {label}**")
             for med in meds:
                 status = "" if tomorrow else f" — {med.status}"
-                lines.append(f"• **{med.name}** ({med.dose}) at {med.time_label}{status}")
+                timing_note = " (default reminder time)" if med.uses_default_time else ""
+                lines.append(f"• **{med.name}** ({med.dose}) at {med.time_label}{timing_note}{status}")
             if not meds:
                 lines.append(f"No matching reminders for {label}.")
 
@@ -180,8 +186,9 @@ def generate_health_reply(
         return "What would you like to discuss next?", {}
     if "upload prescription" in lowered:
         return (
-            "Choose an image or PDF with the paperclip, then send it. "
-            "You can review the extracted reminders before saving them.",
+            "Drop one image or PDF in the chat or use the paperclip, then send it. "
+            "Include the start date and clock times. Supported frequencies can fill in missing clock times. "
+            "Review the preview and click Confirm to save reminders and sync your connected calendar.",
             {"topic": "prescription"},
         )
     if topic == "appointment" and lowered.rstrip(".!") in {
@@ -343,54 +350,198 @@ def generate_health_reply(
     )
 
 
-def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
-    """Normalize extracted prescription entries into individual reminder slots with duration & unclear flags."""
-    today = timezone.localdate()
-    items = []
-    if len(raw_entries) > 8:
-        return []
-    for entry in raw_entries:
-        if not isinstance(entry, dict):
-            return []
-        name = str(entry.get("name") or "").strip()
-        dosage = str(entry.get("dosage") or "").strip()
-        slots = entry.get("timing_slots")
-        duration_days = entry.get("duration_days")
-        if (
-            not name or not dosage or entry.get("unclear")
-            or type(duration_days) is not int or not 1 <= duration_days <= 90
-            or not isinstance(slots, list) or not 1 <= len(slots) <= 4
-            or not all(isinstance(slot, str) and re.fullmatch(r"(?:0?[1-9]|1[0-2]):[0-5]\d [AP]M", slot) for slot in slots)
-        ):
-            return []
-        frequency = str(entry.get("frequency") or "").strip()
-        instructions = str(entry.get("instructions") or "").strip()
-        start_date_str = today.isoformat()
-        end_date_str = (today + timezone.timedelta(days=duration_days - 1)).isoformat()
+# Local notification preferences, never inferred clock times in the transcription.
+_DEFAULT_CLOCKS = {
+    "OD": ("08:00 AM",),
+    "BD": ("08:00 AM", "08:00 PM"),
+    "TID": ("08:00 AM", "02:00 PM", "08:00 PM"),
+    "MORNING": ("08:00 AM",),
+    "NIGHT": ("08:00 PM",),
+    "MORNING/NIGHT": ("08:00 AM", "08:00 PM"),
+    "MORNING/AFTERNOON/NIGHT": ("08:00 AM", "02:00 PM", "08:00 PM"),
+}
+_FREQUENCY_ALIASES = {
+    "QD": "OD", "DAILY": "OD", "ONCE DAILY": "OD", "ONCE A DAY": "OD",
+    "BID": "BD", "TWICE DAILY": "BD", "TWICE A DAY": "BD",
+    "TDS": "TID", "THREE TIMES DAILY": "TID", "THREE TIMES A DAY": "TID",
+    "FOUR TIMES DAILY": "QID", "EVERY MORNING": "MORNING", "AT NIGHT": "NIGHT",
+    "EVERY NIGHT": "NIGHT", "NIGHTLY": "NIGHT", "MORNING AND NIGHT": "MORNING/NIGHT",
+    "MORNING & NIGHT": "MORNING/NIGHT",
+}
 
-        for slot in slots:
-            dur_note = f"{duration_days} day{'s' if duration_days != 1 else ''}"
-            freq_part = f"{frequency} • " if frequency else ""
-            details = f"{dosage} • {freq_part}{instructions} • {slot} ({dur_note})"
-            items.append(
-                {
-                    "name": name,
-                    "dose": dosage[:80],
-                    "dosage": dosage[:80],
-                    "time_label": slot[:30],
-                    "frequency": frequency[:80],
-                    "duration_days": duration_days,
-                    "start_date": start_date_str,
-                    "end_date": end_date_str,
-                    "instructions": instructions[:200],
-                    "unclear": False,
-                    "unclear_note": "",
-                    "details": details,
-                }
-            )
+
+def _frequency(value):
+    key = re.sub(r"\s*/\s*", "/", " ".join(value.upper().split()))
+    if re.fullmatch(r"(?:[A-Z]\.\s*)+[A-Z]\.?", key):
+        key = re.sub(r"[.\s]", "", key)
+    return _FREQUENCY_ALIASES.get(key, key)
+
+
+def _dayparts(value):
+    """Recognize a complete daypart list, without dropping unrecognized qualifiers."""
+    parts = re.sub(r"\s*(?:,|/|&|\+|\bAND\b)\s*", "/", value.strip().upper())
+    return parts if parts in {"MORNING", "NIGHT", "MORNING/NIGHT", "MORNING/AFTERNOON/NIGHT"} else ""
+
+
+def _split_frequency(value):
+    """Accept both a standalone frequency and a qualified one such as BD (morning/night)."""
+    text = value.strip().upper()
+    parts = _dayparts(text)
+    if parts:
+        return parts, ""
+    match = re.fullmatch(r"([A-Z.]+)(?:\s*\(([^()]+)\)|(?:\s*[-:]\s*|\s+)(.+))", text)
+    if match:
+        base = _frequency(match[1])
+        parts = _dayparts(match[2] or match[3])
+        if base in {"OD", "BD", "TID"} and parts:
+            return base, parts
+    return _frequency(text), ""
+
+
+def _reminder_slots(frequency, slots, instructions, qualifier=""):
+    """Return (clock, defaulted) pairs. Never fill gaps in a partial clock list."""
+    if slots is None or slots == "":
+        slots = []
+    if isinstance(slots, str):
+        slots = [slots]
+    if not isinstance(slots, list) or len(slots) > 4 or not all(isinstance(v, str) for v in slots):
+        return []
+    if not any(slot.strip() for slot in slots):
+        slots = []
+    defaults = _DEFAULT_CLOCKS.get(frequency, ())
+    count = 4 if frequency == "QID" else len(defaults)
+    if frequency and not count:
+        return []
+    if qualifier and len(_DEFAULT_CLOCKS[qualifier]) != count:
+        return []
+    listed_parts = _dayparts("/".join(slots))
+    if slots and not listed_parts:
+        clocks = [prescription_time(slot) for slot in slots]
+        if not all(clocks) or len(set(clocks)) != len(clocks) or (count and len(clocks) > count):
+            return []
+        return [(clock, False) for clock in clocks] + [("", False)] * max(0, count - len(clocks))
+
+    # More specific dayparts take precedence over generic daily frequencies.
+    mentioned = re.findall(r"\b(MORNING|AFTERNOON|NOON|NIGHT)\b", instructions.upper())
+    directed_parts = _dayparts("/".join(mentioned))
+    if mentioned and not directed_parts:
+        return []
+    sources = {p for p in (listed_parts, directed_parts, qualifier, _dayparts(frequency)) if p}
+    if len(sources) > 1:
+        return []
+    if sources:
+        defaults = _DEFAULT_CLOCKS[sources.pop()]
+        if count and len(defaults) != count:
+            return []
+    if re.search(r"\b(every\s+\d+|q\d+h|bedtime|hours?|evening)\b", instructions, re.I):
+        return []
+    if defaults:
+        return [(clock, True) for clock in defaults]
+    return [("", False)] * count
+
+
+def prescription_time(value):
+    """Canonicalize explicit clocks. Never substitute a default alarm time."""
+    if not isinstance(value, str):
+        return ""
+    raw = value.strip().upper()
+    if re.fullmatch(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]", raw):
+        fmt = "%H:%M"
+    elif re.fullmatch(r"(?:0?[1-9]|1[0-2])(?::[0-5][0-9])?\s*[AP]M", raw):
+        raw = "".join(raw.split())
+        fmt = "%I:%M%p" if ":" in raw else "%I%p"
+    else:
+        return ""
+    return datetime.strptime(raw, fmt).strftime("%I:%M %p")
+
+
+def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
+    """Validate the whole course before expanding daily slots into reminders."""
+    today = timezone.localdate()
+    if not isinstance(raw_entries, list) or not 1 <= len(raw_entries) <= 8:
+        return []
+    items = []
+    seen_names = set()
+    for entry in raw_entries:
+        if not isinstance(entry, dict) or entry.get("unclear", False) is not False or entry.get("unclear_note"):
+            logger.warning("Prescription preview rejected: malformed or ambiguous entry")
+            return []
+        entry = entry.copy()
+        for alternate, canonical in (("medication_name", "name"), ("medicine_name", "name"),
+                                     ("medication", "name"), ("dose", "dosage"), ("times", "timing_slots")):
+            if alternate in entry:
+                if canonical in entry and entry[canonical] != entry[alternate]:
+                    return []
+                entry[canonical] = entry[alternate]
+        if any(entry.get(k) is not None and not isinstance(entry[k], str)
+               for k in ("name", "dosage", "frequency", "instructions", "start_date")):
+            return []
+        name = (entry.get("name") or "").strip()
+        dosage = (entry.get("dosage") or "").strip()
+        frequency, qualifier = _split_frequency(entry.get("frequency") or "")
+        instructions = (entry.get("instructions") or "").strip()
+        if not 1 <= len(name) <= 150 or not 1 <= len(dosage) <= 80 or len(instructions) > 200:
+            return []
+        if any(v.casefold() in {"unknown", "null", "n/a", "unclear", "?"} for v in (name, dosage)):
+            return []
+        # Multiple courses of the same drug can indicate a taper or a duplicate page.
+        if name.casefold() in seen_names:
+            return []
+        seen_names.add(name.casefold())
+        if re.search(r"\b(prn|sos|as needed|if needed|as required|when required|weekly|alternate|every other|taper)\b", instructions, re.I):
+            return []
+        if frequency == "OD" and re.search(r"\b(eyes?|ophthalmic|drops?)\b", f"{name} {dosage} {instructions}", re.I):
+            return []
+        duration = entry.get("duration_days")
+        if duration is None:
+            duration = entry.get("duration")
+        if isinstance(duration, str):
+            match = re.fullmatch(r"(\d{1,2})(?:\s*(days?|weeks?))?", duration.strip(), re.I)
+            if not match:
+                return []
+            duration = int(match[1]) * (7 if (match[2] or "").lower().startswith("week") else 1)
+        if duration is not None and (type(duration) is not int or not 1 <= duration <= 90):
+            return []
+        try:
+            raw_start = (entry.get("start_date") or "").strip()
+            start = date.fromisoformat(raw_start) if raw_start else None
+            end = start + timezone.timedelta(days=duration - 1) if start and duration else None
+        except (ValueError, OverflowError):
+            return []
+        if end and end < today:
+            logger.warning("Prescription preview rejected: expired course")
+            return []
+        slots = entry.get("timing_slots")
+        if not frequency:
+            # A daypart may be transcribed into the slot list instead of frequency.
+            if isinstance(slots, list) and slots and all(isinstance(v, str) for v in slots):
+                daypart = "/".join(_frequency(v) for v in slots)
+            else:
+                daypart = _frequency(instructions)
+            if daypart in {"MORNING", "NIGHT", "MORNING/NIGHT"}:
+                frequency = daypart
+        reminders = _reminder_slots(frequency, slots, instructions, qualifier)
+        if not reminders:
+            logger.warning("Prescription preview rejected: unsupported or inconsistent timing")
+            return []
+        if qualifier:
+            frequency = f"{frequency} ({qualifier.lower()})"
+        for clock, defaulted in reminders:
+            details = " • ".join(filter(None, (dosage, frequency, instructions, clock or "Time required")))
+            missing = [label for label, value in (("start date", start), ("duration", duration),
+                                                   ("alarm time", clock)) if not value]
+            if duration:
+                details += f" ({duration} {'day' if duration == 1 else 'days'})"
+            items.append({
+                "name": name, "dose": dosage, "dosage": dosage, "frequency": frequency,
+                "time_label": clock, "uses_default_time": defaulted, "duration_days": duration,
+                "start_date": start.isoformat() if start else "", "end_date": end.isoformat() if end else "",
+                "instructions": instructions, "unclear": bool(missing),
+                "unclear_note": "Missing " + ", ".join(missing) if missing else "",
+                "details": details,
+            })
     return items
 
 
 def extract_prescription_items(file_path: Path):
-    entries = groq_api.read_prescription(file_path)
-    return _normalize_prescription_entries(entries)
+    return _normalize_prescription_entries(gemini_api.read_prescription(file_path))

@@ -2,10 +2,10 @@
 {% load static %}
 
 {% block title %}AI Health Bot — HealthMate{% endblock %}
-{% block meta_description %}Chat with HealthMate AI Assistant, upload prescriptions for automatic medicine reminders, and manage appointments or records.{% endblock %}
+{% block meta_description %}Chat with HealthMate AI Assistant, review prescriptions before setting medicine reminders, and manage appointments or records.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/bot-style.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/bot-style.css' %}?v=8">
 {% endblock %}
 
 {% block content %}
@@ -37,7 +37,8 @@
   </header>
 
   <div class="bot-disclaimer">
-    General guidance only. For emergencies, seek immediate care. {% if groq_configured %}Chat messages and prescription images may be sent to Groq. Remove identifying details before uploading.{% else %}AI chat and prescription scans require a Groq key. You can still check reminders and book visits.{% endif %}
+    General guidance only. For emergencies, seek immediate care. {% if groq_configured %}General chat may be sent to Groq.{% endif %}
+    {% if gemini_configured %}Prescription images are sent to Google Gemini for scanning. Remove identifying details before uploading.{% else %}Prescription scanning requires a Gemini API key.{% endif %}
   </div>
 
   <!-- Big Start Screen (shown before user clicks Start) -->
@@ -86,6 +87,14 @@
     </div>
   </template>
 
+  <div id="prescriptionWarning" class="prescription-warning" role="alert" hidden>
+    <strong>Check the start date and times before sending.</strong>
+    Gemini scans the file for a preview. Only clicking Confirm saves reminders. A verified start date and duration are required before saving. You can enter missing details after scanning.
+    If clock times are missing, supported frequencies use default alerts in {{ reminder_timezone }}.
+    OD or morning uses 8 AM, night uses 8 PM, BD or morning/night uses both, and TID adds 2 PM.
+    Verify dosing times with your pharmacist.
+  </div>
+  <div id="attachmentError" role="alert"></div>
   <!-- Composer (hidden until Start is clicked) -->
   <form method="post" enctype="multipart/form-data" id="chatForm" class="bot-composer" {% if not bot_started %}hidden{% endif %}>
     {% csrf_token %}
@@ -96,7 +105,7 @@
     </button>
 
     <div class="composer-input-pill">
-      <input type="file" name="prescription_file" id="prescriptionFileInput" accept="image/*,.pdf" hidden>
+      <input type="file" name="prescription_file" id="prescriptionFileInput" aria-describedby="prescriptionWarning" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden>
       <button type="button" class="icon-btn" id="attachBtn" title="Upload prescription">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
@@ -112,7 +121,7 @@
         type="text"
         name="prompt"
         id="chatInput"
-        placeholder="Type your query or upload prescription..."
+        placeholder="Type a message or drop a prescription"
         autocomplete="off"
         {% if not bot_started %}disabled{% endif %}
       >
@@ -145,7 +154,7 @@
       <div id="editRxRows" style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;"></div>
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" class="btn-edit-rx" id="cancelEditRxBtn">Cancel</button>
-        <button type="submit" class="btn-sync-cal">Save Changes</button>
+        <button type="submit" class="btn-sync-cal">Update Preview</button>
       </div>
     </form>
   </div>
@@ -153,5 +162,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="{% static 'js/chat.js' %}?v=5"></script>
+  <script src="{% static 'js/chat.js' %}?v=10"></script>
 {% endblock %}

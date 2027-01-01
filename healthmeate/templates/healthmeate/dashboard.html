@@ -98,7 +98,7 @@
               <input type="checkbox" onchange="this.form.submit()" {% if med.taken %}checked{% endif %}>
               <div>
                 <div class="med-name">{{ med.name }}</div>
-                <div class="med-sub">{{ med.dose }} • {{ med.time_label }} • {{ med.status }}</div>
+                <div class="med-sub">{{ med.dose }} • {{ med.time_label }}{% if med.uses_default_time %} (default reminder time){% endif %} • {{ med.status }}</div>
               </div>
             </label>
           </form>

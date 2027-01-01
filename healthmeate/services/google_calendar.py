@@ -151,6 +151,8 @@ def sync_medicine_event(user, med) -> bool:
     end_dt = start_dt + timedelta(minutes=15)
 
     status_prefix = "✓ Taken" if med.taken else "💊 Medicine Alarm"
+    if med.uses_default_time:
+        status_prefix += " (default reminder time)"
     summary = f"{status_prefix}: {med.name} ({med.dose})"
     description = (
         f"HealthMate Medicine Reminder\n"
@@ -176,12 +178,15 @@ def sync_medicine_event(user, med) -> bool:
     }
 
     try:
-        med.google_event_id = _upsert_calendar_event(service, med.google_event_id, body)
+        event_id = _upsert_calendar_event(service, med.google_event_id, body)
+        if not event_id:
+            return False
+        med.google_event_id = event_id
         med.synced_to_calendar = True
         med.save(update_fields=["google_event_id", "synced_to_calendar"])
         return True
     except Exception as exc:
-        logger.warning("Google Calendar medicine sync failed for user %s: %s", user.pk, exc)
+        logger.warning("Google Calendar medicine sync failed (%s)", type(exc).__name__)
         return False
 
 

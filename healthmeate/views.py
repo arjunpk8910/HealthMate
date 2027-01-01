@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 import re
 import secrets
@@ -49,7 +49,8 @@ from .models import (
     WorkoutRoutine,
 )
 from .services.symptom_assessment import RULES, normalize_symptom
-from .services.health_bot import extract_prescription_items, generate_health_reply
+from .services.gemini_api import VisionUnavailable
+from .services.health_bot import extract_prescription_items, generate_health_reply, prescription_time
 from .services.google_calendar import (
     GOOGLE_CALENDAR_SCOPE,
     delete_appointment_event,
@@ -1074,162 +1075,111 @@ def _parse_iso_date(value: str):
         return None
 
 
-def _confirm_pending_prescription_reminders(request, chat_history: list, msg_id: str = "") -> None:
-    """Persist pending prescription reminders to MySQL and sync them to the user's Google Calendar."""
-    pending = request.session.get("pending_prescription_reminders")
-    rx_msg = None
-    target_id = msg_id or (str(pending.get("message_id")) if isinstance(pending, dict) and pending.get("message_id") else "")
-    for item in reversed(chat_history):
-        if item.get("msg_type") == "extracted_schedule":
-            if not target_id or str(item.get("id")) == target_id:
-                rx_msg = item
-                break
+@transaction.atomic
+def _save_prescription(user, items):
+    """Save the whole course or none, serializing duplicate imports per user."""
+    User.objects.select_for_update().get(pk=user.pk)
+    existing = list(MedicineSchedule.objects.filter(user=user))
+    today = timezone.localdate()
+    reminders = []
+    for entry in items:
+        clock = prescription_time(entry["time_label"])
+        start = _parse_iso_date(entry["start_date"])
+        end = _parse_iso_date(entry["end_date"])
+        if not clock or not start or not end or end < max(start, today):
+            raise ValidationError("Use Edit Details to verify the start date, duration and time before confirming.")
+        matches = [
+            med for med in existing
+            if med.name.casefold() == entry["name"].casefold()
+            and (not med.end_date or med.end_date >= start)
+            and (not med.start_date or med.start_date <= end)
+        ]
+        med = next((m for m in matches if prescription_time(m.time_label) == clock), None)
+        if matches and not (
+            med and med.is_active and med.source == "prescription"
+            and med.uses_default_time == entry.get("uses_default_time", False)
+            and med.dose == entry["dose"] and med.instructions == entry["instructions"]
+            and med.start_date == start and med.end_date == end
+        ):
+            raise ValidationError("This medicine overlaps an existing reminder. Check your dashboard before adding it.")
+        if not med:
+            med = MedicineSchedule.objects.create(
+                user=user, name=entry["name"], time_label=clock, dose=entry["dose"],
+                instructions=entry["instructions"], start_date=start, end_date=end,
+                uses_default_time=entry.get("uses_default_time", False),
+                source="prescription", is_active=True, status="Pending",
+                sort_order=len(existing) + len(reminders) + 1,
+            )
+        reminders.append(med)
+    return reminders
 
-    items = []
-    if isinstance(pending, dict) and pending.get("items"):
-        items = list(pending["items"])
-    elif rx_msg:
-        items = list((rx_msg.get("payload_json") or {}).get("items", []))
 
-    if not items:
-        request.session.pop("pending_prescription_reminders", None)
-        chat_history.append(
-            {
-                "id": _next_session_msg_id(chat_history),
-                "role": "assistant",
-                "msg_type": "text",
-                "text": "There are no pending prescription reminders to confirm right now. Upload a prescription image using 📎 to get started.",
-                "time_label": _format_human_time(),
-            }
-        )
+def _confirm_pending_prescription_reminders(request, chat_history):
+    msg_id = request.POST.get("message_id", "")
+    preview_id = request.POST.get("preview_id", "")
+    pending = request.session.get("pending_prescription_reminders") or {}
+    target_id = str(pending.get("message_id", ""))
+    rx_msg = next((m for m in chat_history if m.get("msg_type") == "extracted_schedule"
+                   and str(m["id"]) == target_id), None)
+    if (not rx_msg or msg_id != target_id or not preview_id
+            or preview_id != rx_msg["payload_json"].get("preview_id")):
+        messages.error(request, "Select the latest pending prescription.")
+        return
+
+    payload = rx_msg["payload_json"]
+    items = pending.get("items")
+    if payload.get("status") != "pending" or not items or items != payload.get("items"):
+        messages.error(request, "Review the latest prescription before confirming.")
+        return
+    try:
+        reminders = _save_prescription(request.user, items)
+    except ValidationError as exc:
+        payload["warning"] = exc.messages[0]
+        chat_history.append({
+            "id": _next_session_msg_id(chat_history), "role": "assistant",
+            "msg_type": "text", "text": payload["warning"], "time_label": _format_human_time(),
+        })
         request.session["bot_chat_history"] = chat_history
         return
 
-    added_count = 0
-    synced_count = 0
     can_sync = has_google_calendar_tokens(request.user)
-    today = timezone.localdate()
-
-    for idx, entry in enumerate(items, start=1):
-        name = str(entry.get("name", "")).strip()
-        if not name:
-            continue
-        time_label = str(entry.get("time_label", "08:00 AM")).strip() or "08:00 AM"
-        dose = str(entry.get("dose") or entry.get("dosage") or "Prescription Dose").strip()
-        instructions = str(entry.get("instructions", entry.get("details", ""))).strip()
-        start_date = _parse_iso_date(entry.get("start_date", "")) or today
-        end_date = _parse_iso_date(entry.get("end_date", ""))
-        if not end_date and entry.get("duration_days"):
-            try:
-                days = max(1, min(90, int(entry["duration_days"])))
-                end_date = start_date + timezone.timedelta(days=days - 1)
-            except (TypeError, ValueError):
-                end_date = None
-
-        med, created = MedicineSchedule.objects.get_or_create(
-            user=request.user,
-            name=name[:150],
-            time_label=time_label[:30],
-            defaults={
-                "dose": dose[:80],
-                "instructions": instructions[:200],
-                "start_date": start_date,
-                "end_date": end_date,
-                "status": "Pending",
-                "taken": False,
-                "is_active": True,
-                "synced_to_calendar": False,
-                "source": "prescription",
-                "sort_order": MedicineSchedule.objects.filter(user=request.user).count() + idx,
-            },
-        )
-        if not created:
-            med.dose = dose[:80]
-            med.instructions = instructions[:200]
-            med.start_date = start_date
-            med.end_date = end_date
-            med.is_active = True
-            if not med.taken:
-                med.status = "Pending"
-            med.save(update_fields=["dose", "instructions", "start_date", "end_date", "is_active", "status"])
-
-        if can_sync and sync_medicine_event(request.user, med):
+    synced = 0
+    for med in reminders:
+        if med.synced_to_calendar:
+            synced += 1
+        elif can_sync and sync_medicine_event(request.user, med):
             if not med.taken:
                 med.status = "Synced"
                 med.save(update_fields=["status"])
-            synced_count += 1
-        added_count += 1
+            synced += 1
 
-    if rx_msg:
-        payload = dict(rx_msg.get("payload_json") or {})
-        payload["synced"] = synced_count > 0
-        payload["status"] = "confirmed"
-        rx_msg["payload_json"] = payload
-
+    total = len(reminders)
+    payload.pop("preview_id", None)
+    payload.update(status="confirmed", synced=synced == total, synced_count=synced)
     request.session.pop("pending_prescription_reminders", None)
-
-    Notification.objects.create(
-        user=request.user,
-        title="Prescription Saved" if synced_count == 0 else "Prescription Synced",
-        message=(
-            f"{added_count} medicine reminder(s) saved & synced to your Google Calendar."
-            if synced_count > 0
-            else f"{added_count} medicine reminder(s) saved to Today's Schedule."
-        ),
-        category="medicine",
-    )
-
-    if synced_count > 0:
-        confirm_text = (
-            f"Confirmed! Saved **{added_count}** medicine reminder(s) to your schedule and synced "
-            f"**{synced_count}** recurring alarm(s) to your personal Google Calendar with native notifications."
-        )
-        messages.success(
-            request,
-            f"Synced {synced_count} medicine alarm(s) to your personal Google Calendar with native notifications.",
-        )
-        needs_cal_btn = False
-    elif can_sync:
-        confirm_text = (
-            f"Confirmed! Saved **{added_count}** medicine reminder(s) to your schedule, but syncing to Google Calendar "
-            "did not complete (your Google authorization may have expired). Click below to reconnect Google Calendar."
-        )
-        messages.warning(
-            request,
-            "Medicines saved to Today's Schedule, but Google Calendar sync failed. Please reconnect Google Calendar.",
-        )
-        needs_cal_btn = True
+    summary = f"{total} active medicine reminder(s) saved. "
+    if can_sync:
+        summary += f"Google Calendar synced {synced} of {total}."
+        if synced < total:
+            summary += " Your local reminders are saved. Reconnect Calendar to retry the remaining alarms."
     else:
-        confirm_text = (
-            f"Confirmed! Saved **{added_count}** medicine reminder(s) to your schedule. "
-            "Connect your personal Google Calendar below to sync them with native Google alarm notifications."
-        )
-        messages.info(
-            request,
-            "Medicines saved to Today's Schedule. Connect your Google Calendar to receive native Google alarm notifications.",
-        )
-        needs_cal_btn = True
-
-    chat_history.append(
-        {
-            "id": _next_session_msg_id(chat_history),
-            "role": "assistant",
-            "msg_type": "prescription_confirmed" if not needs_cal_btn else "calendar_connect_prompt",
-            "text": confirm_text,
-            "time_label": _format_human_time(),
-            "payload_json": {
-                "added_count": added_count,
-                "synced_count": synced_count,
-                "needs_calendar_connect": needs_cal_btn,
-            },
-        }
-    )
+        summary += "Connect Google Calendar for native alarms."
+    Notification.objects.create(user=request.user, title="Prescription Saved", message=summary, category="medicine")
+    chat_history.append({
+        "id": _next_session_msg_id(chat_history), "role": "assistant",
+        "msg_type": "prescription_confirmed" if synced == total else "calendar_connect_prompt",
+        "text": summary, "time_label": _format_human_time(),
+        "payload_json": {"added_count": total, "synced_count": synced, "needs_calendar_connect": synced < total},
+    })
     request.session["bot_chat_history"] = chat_history
 
 
 def _cancel_pending_prescription_reminders(request, chat_history: list, msg_id: str = "") -> None:
     """Discard pending prescription reminders without saving anything to DB or Calendar."""
-    pending = request.session.pop("pending_prescription_reminders", None)
+    pending = request.session.get("pending_prescription_reminders")
+    if not pending or (msg_id and msg_id != str(pending["message_id"])):
+        return
+    request.session.pop("pending_prescription_reminders")
     target_id = msg_id or (str(pending.get("message_id")) if isinstance(pending, dict) and pending.get("message_id") else "")
     for item in reversed(chat_history):
         if item.get("msg_type") == "extracted_schedule":
@@ -1311,8 +1261,12 @@ def ai_bot(request):
             allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
             file_ext = Path(uploaded_file.name).suffix.lower()
             error = None
-            if file_ext not in allowed_exts:
+            if len(request.FILES.getlist("prescription_file")) != 1:
+                error = "Attach one prescription at a time."
+            elif file_ext not in allowed_exts:
                 error = "Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription."
+            elif not uploaded_file.size:
+                error = "This file is empty. Choose an image or PDF."
             elif uploaded_file.size > 10 * 1024 * 1024:
                 error = "Prescription file is too large (max 10 MB)."
             if error:
@@ -1322,13 +1276,20 @@ def ai_bot(request):
                 return redirect("ai_bot")
 
             upload_dir = Path(settings.MEDIA_ROOT) / "prescriptions" / f"user_{request.user.id}"
-            upload_dir.mkdir(parents=True, exist_ok=True)
-            fs = FileSystemStorage(
-                location=upload_dir,
-                base_url=f"{settings.MEDIA_URL}prescriptions/user_{request.user.id}/",
-            )
-            file_to_save = _compress_uploaded_image(uploaded_file, max_dim=1600)
-            saved_name = fs.save(uploaded_file.name, file_to_save)
+            try:
+                upload_dir.mkdir(parents=True, exist_ok=True)
+                fs = FileSystemStorage(
+                    location=upload_dir,
+                    base_url=f"{settings.MEDIA_URL}prescriptions/user_{request.user.id}/",
+                )
+                file_to_save = _compress_uploaded_image(uploaded_file, max_dim=1600)
+                saved_name = fs.save(uploaded_file.name, file_to_save)
+            except OSError:
+                error = "The upload could not be stored. Please try again."
+                if ajax:
+                    return HttpResponse(error, status=503, content_type="text/plain")
+                messages.error(request, error)
+                return redirect("ai_bot")
             file_url = fs.url(saved_name)
             saved_path = upload_dir / saved_name
             saved_size = getattr(file_to_save, "size", uploaded_file.size)
@@ -1345,21 +1306,33 @@ def ai_bot(request):
                     "file_size": size_label,
                     "file_url": file_url,
                     "is_image": is_image,
-                    "text": prompt or "Please extract schedule and set reminders.",
+                    "text": prompt or "Please show me the prescription schedule for review.",
                     "time_label": now_label,
                 }
             )
 
-            extracted_items = extract_prescription_items(saved_path)
+            previous = request.session.pop("pending_prescription_reminders", None)
+            if previous:
+                refresh_id = previous["message_id"]
+                for row in chat_history:
+                    if row["id"] == refresh_id and row.get("msg_type") == "extracted_schedule":
+                        row["payload_json"]["status"] = "cancelled"
+            scan_error = (
+                "I couldn’t read a safe daily schedule. Check that the image clearly shows each "
+                "medicine, dose and frequency. No reminders were added."
+            )
+            try:
+                extracted_items = extract_prescription_items(saved_path)
+            except VisionUnavailable:
+                extracted_items = []
+                scan_error = "Gemini could not complete the scan. Please try again later. No reminders were added."
             rx_msg_id = _next_session_msg_id(chat_history)
             if not extracted_items:
-                request.session.pop("pending_prescription_reminders", None)
                 chat_history.append({
                     "id": rx_msg_id,
                     "role": "assistant",
                     "msg_type": "text",
-                    "text": "I couldn’t verify a complete prescription schedule. No reminders were added. "
-                            "Try a clear image with the dose, clock time and duration, or enter the verified details on your dashboard.",
+                    "text": scan_error,
                     "time_label": _format_human_time(),
                 })
             else:
@@ -1375,6 +1348,8 @@ def ai_bot(request):
                             "items": extracted_items,
                             "synced": False,
                             "status": "pending",
+                            "preview_id": secrets.token_urlsafe(24),
+                            "needs_details": any(item["unclear"] for item in extracted_items),
                         },
                     }
                 )
@@ -1385,6 +1360,17 @@ def ai_bot(request):
                 }
             request.session["bot_chat_history"] = chat_history
             request.session["bot_state"] = {"topic": None, "step": 0, "data": {}}
+            if ajax or "application/json" in request.headers.get("Accept", ""):
+                rows = chat_history[first_new:]
+                if refresh_id:
+                    rows = [m for m in chat_history[:first_new] if m["id"] == refresh_id] + rows
+                return JsonResponse({
+                    "message_id": rx_msg_id,
+                    "status": "pending" if extracted_items else "failed",
+                    "schedule": extracted_items,
+                    "error": None if extracted_items else scan_error,
+                    "html": render_to_string("healthmeate/chat_messages.html", {"chat_history": rows}, request=request),
+                })
         elif prompt:
             if prompt.casefold() in {"start over", "new chat", "reset chat"}:
                 _clear_bot_session(request, user=request.user)
@@ -1404,16 +1390,19 @@ def ai_bot(request):
             )
             lowered_prompt = prompt.lower().strip()
             pending = request.session.get("pending_prescription_reminders")
-            confirm_words = {"yes", "y", "confirm", "confirm & set reminders", "save", "set reminders", "ok", "proceed"}
             cancel_words = {"no", "n", "cancel", "discard", "stop"}
-
             topic = (request.session.get("bot_state") or {}).get("topic")
-            if pending and (not topic or topic == "prescription") and lowered_prompt in confirm_words | cancel_words:
+            if pending and lowered_prompt in {"yes", "confirm", "confirm reminders", "confirm & set reminders"} and topic in (None, "prescription"):
+                chat_history.append({
+                    "id": _next_session_msg_id(chat_history), "role": "assistant",
+                    "msg_type": "text", "time_label": now_label,
+                    "text": "Review your prescription preview and click Confirm to save reminders. "
+                            "Use Edit Details first if anything is missing.",
+                })
+                request.session["bot_chat_history"] = chat_history
+            elif pending and (not topic or topic == "prescription") and lowered_prompt in cancel_words:
                 refresh_id = pending.get("message_id")
-                if lowered_prompt in confirm_words:
-                    _confirm_pending_prescription_reminders(request, chat_history)
-                else:
-                    _cancel_pending_prescription_reminders(request, chat_history)
+                _cancel_pending_prescription_reminders(request, chat_history)
             else:
                 current_state = request.session.get("bot_state") or {"topic": None, "step": 0, "data": {}}
                 if selected:
@@ -1472,6 +1461,8 @@ def ai_bot(request):
     context = {
         "active_page": "ai_bot",
         "groq_configured": bool(settings.GROQ_API_KEY),
+        "gemini_configured": bool(settings.GEMINI_API_KEY),
+        "reminder_timezone": settings.TIME_ZONE,
         "bot_started": bot_started,
         "chat_history": chat_history,
         "calendar_synced": calendar_synced,
@@ -1493,9 +1484,8 @@ def start_bot(request):
 @login_required
 @require_POST
 def sync_prescription_calendar(request):
-    msg_id = request.POST.get("message_id", "").strip()
     chat_history = list(_get_session_chat_history(request))
-    _confirm_pending_prescription_reminders(request, chat_history, msg_id=msg_id)
+    _confirm_pending_prescription_reminders(request, chat_history)
     return redirect("ai_bot")
 
 
@@ -1521,54 +1511,58 @@ def edit_prescription(request):
         ),
         None,
     )
-    if rx_msg is None:
-        raise Http404("Prescription schedule not found in current session.")
+    pending = request.session.get("pending_prescription_reminders") or {}
+    if rx_msg is None or str(pending.get("message_id")) != msg_id:
+        messages.error(request, "This preview is no longer active. Review the latest upload.")
+        return redirect("ai_bot")
 
     names = request.POST.getlist("med_name")
     doses = request.POST.getlist("med_dose")
     times = request.POST.getlist("med_time")
     instructions_list = request.POST.getlist("med_instructions")
     durations_list = request.POST.getlist("med_duration")
+    starts = request.POST.getlist("med_start")
 
     prev_items = list((rx_msg.get("payload_json") or {}).get("items", []))
-    today = timezone.localdate()
-
+    if (len(names) != len(prev_items) or len(doses) != len(names) or len(times) != len(names)
+            or (starts and len(starts) != len(names)) or (durations_list and len(durations_list) != len(names))):
+        messages.error(request, "Complete every reminder in the schedule.")
+        return redirect("ai_bot")
     updated_items = []
-    for i, raw_name in enumerate(names):
-        name = raw_name.strip()
-        if not name:
-            continue
-        prev = prev_items[i] if i < len(prev_items) and isinstance(prev_items[i], dict) else {}
-        dose = doses[i].strip() if i < len(doses) and doses[i].strip() else "Daily Dose"
-        t_lbl = times[i].strip() if i < len(times) and times[i].strip() else "08:00 AM"
-        instr = instructions_list[i].strip() if i < len(instructions_list) and instructions_list[i].strip() else "As prescribed"
-        raw_dur = durations_list[i].strip() if i < len(durations_list) else ""
-        try:
-            dur_days = max(1, min(90, int(raw_dur or prev.get("duration_days") or 7)))
-        except (TypeError, ValueError):
-            dur_days = 7
-        start_str = str(prev.get("start_date") or today.isoformat())
-        start_dt = _parse_iso_date(start_str) or today
-        end_str = (start_dt + timezone.timedelta(days=dur_days - 1)).isoformat()
-        dur_note = f"{dur_days} day{'s' if dur_days != 1 else ''}"
-        updated_items.append(
-            {
-                "name": name,
-                "dose": dose,
-                "dosage": dose,
-                "time_label": t_lbl,
-                "duration_days": dur_days,
-                "start_date": start_dt.isoformat(),
-                "end_date": end_str,
-                "instructions": instr,
-                "unclear": False,
-                "unclear_note": "",
-                "details": f"{dose} • {instr} • {t_lbl} ({dur_note})",
-            }
-        )
+    seen = set()
+    for i, prev in enumerate(prev_items):
+        name, dose = names[i].strip(), doses[i].strip()
+        clock = prescription_time(times[i])
+        instr = instructions_list[i].strip() if i < len(instructions_list) else ""
+        raw_days = durations_list[i] if i < len(durations_list) else str(prev["duration_days"])
+        key = (name.casefold(), clock)
+        if (not 1 <= len(name) <= 150 or not 1 <= len(dose) <= 80 or len(instr) > 200
+                or not clock or key in seen or not re.fullmatch(r"[1-9][0-9]?", raw_days) or int(raw_days) > 90):
+            messages.error(request, "Enter each medicine, dose, distinct clock time and duration (1–90 days).")
+            return redirect("ai_bot")
+        seen.add(key)
+        days = int(raw_days)
+        start = _parse_iso_date(starts[i] if starts else prev["start_date"])
+        if not start or start > date.max - timedelta(days=days - 1):
+            messages.error(request, "Enter a valid start date for each reminder.")
+            return redirect("ai_bot")
+        end = start + timedelta(days=days - 1)
+        if end < timezone.localdate():
+            messages.error(request, "This course has already ended. Check the dates before continuing.")
+            return redirect("ai_bot")
+        updated_items.append({
+            **prev, "name": name, "dose": dose, "dosage": dose, "time_label": clock,
+            "uses_default_time": prev.get("uses_default_time", False) and clock == prev["time_label"],
+            "duration_days": days, "start_date": start.isoformat(), "end_date": end.isoformat(),
+            "instructions": instr, "unclear": False, "unclear_note": "",
+            "details": " • ".join(filter(None, (dose, prev.get("frequency"), instr, clock, f"{days} days"))),
+        })
 
     if updated_items:
         payload = dict(rx_msg.get("payload_json") or {})
+        payload.pop("warning", None)
+        payload["preview_id"] = secrets.token_urlsafe(24)
+        payload["needs_details"] = False
         payload["items"] = updated_items
         payload["synced"] = False
         payload["status"] = "pending"
@@ -1579,7 +1573,7 @@ def edit_prescription(request):
             "source_file": payload.get("source_file", rx_msg.get("file_name", "")),
             "items": updated_items,
         }
-        messages.success(request, "Prescription schedule details updated. Click Confirm & Set Reminders to save.")
+        messages.success(request, "Prescription schedule details updated. Click Confirm to save.")
     else:
         messages.error(request, "Please provide at least one medicine name.")
     return redirect("ai_bot")

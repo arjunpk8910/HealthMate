@@ -27,10 +27,10 @@ User = get_user_model()
 _TEMP_MEDIA = tempfile.TemporaryDirectory()
 
 
-RX_SAMPLE = [{"name": "Test reminder", "dosage": "Test dose", "timing_slots": ["09:00 AM"], "duration_days": 5}]
+RX_SAMPLE = [{"start_date": timezone.localdate().isoformat(), "name": "Test reminder", "dosage": "Test dose", "timing_slots": ["09:00 AM"], "duration_days": 5}]
 
 
-@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name, GROQ_API_KEY="")
+@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name, GROQ_API_KEY="", GEMINI_API_KEY="")
 class HealthMateAuthAndFlowTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -476,23 +476,35 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertNotIn("pending_prescription_reminders", self.client.session)
         self.assertFalse(MedicineSchedule.objects.exists())
 
-    @override_settings(GROQ_API_KEY="test-only", GROQ_VISION_MODEL="test-vision")
-    @patch("healthmeate.services.groq_api.requests.post")
-    def test_groq_vision(self, post):
+    @override_settings(GEMINI_API_KEY="test-only", GEMINI_VISION_MODEL="test-vision")
+    @patch("healthmeate.services.gemini_api.requests.post")
+    def test_gemini_vision(self, post):
         import json
         from PIL import Image
         self._register_user()
         image = BytesIO()
         Image.new("RGB", (32, 32)).save(image, "PNG")
-        post.return_value.json.return_value = {"choices": [{"message": {
-            "content": json.dumps({"medicines": RX_SAMPLE}),
-        }}]}
+        post.return_value.json.return_value = {"candidates": [{
+            "finishReason": "STOP",
+            "content": {"parts": [{"text": json.dumps({"medicines": RX_SAMPLE})}]},
+        }]}
         upload = SimpleUploadedFile("rx.png", image.getvalue(), content_type="image/png")
-        self.client.post(reverse("ai_bot"), {"prescription_file": upload})
+        response = self.client.post(reverse("ai_bot"), {"prescription_file": upload},
+                                    HTTP_ACCEPT="application/json")
+        self.assertEqual(post.call_args.args[0],
+                         "https://generativelanguage.googleapis.com/v1beta/models/test-vision:generateContent")
+        self.assertEqual(post.call_args.kwargs["headers"]["x-goog-api-key"], "test-only")
+        self.assertNotContains(response, "test-only")
         payload = post.call_args.kwargs["json"]
-        self.assertEqual(payload["model"], "test-vision")
-        self.assertTrue(payload["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+        config = payload["generationConfig"]
+        self.assertEqual(config["responseMimeType"], "application/json")
+        fields = config["responseJsonSchema"]["properties"]["medicines"]["items"]["required"]
+        self.assertTrue({"name", "dosage", "frequency", "duration_days"}.issubset(fields))
+        image_part = payload["contents"][0]["parts"][1]["inlineData"]
+        self.assertEqual(image_part["mimeType"], "image/jpeg")
+        self.assertTrue(image_part["data"])
         pending = self.client.session["pending_prescription_reminders"]
+        self.assertEqual(response.json()["schedule"], pending["items"])
         self.assertEqual(pending["items"][0]["name"], "Test reminder")
         self.assertFalse(MedicineSchedule.objects.exists())
 
@@ -523,7 +535,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertNotContains(self._chat("Upcoming bookings"), doctor.name)
         post.assert_not_called()
 
-    @patch("healthmeate.services.groq_api.read_prescription", return_value=RX_SAMPLE)
+    @patch("healthmeate.services.gemini_api.read_prescription", return_value=RX_SAMPLE)
     def test_ai_bot_prompt_upload_edit_and_sync(self, read_prescription):
         self._register_user()
         user = User.objects.get(email="arjun@example.com")
@@ -587,10 +599,13 @@ class HealthMateAuthAndFlowTests(TestCase):
             "Calcium 500mg",
         )
 
-        # Confirm via typed "Yes" -> saves to MedicineSchedule + clears pending session + shows Connect Calendar link
+        # Typed replies must never save a prescription.
+        for text in ("Yes", "Confirm", "Confirm reminders", "Confirm & Set Reminders"):
+            self.client.post(reverse("ai_bot"), {"prompt": text})
+            self.assertFalse(MedicineSchedule.objects.filter(user=user).exists())
         sync_resp = self.client.post(
-            reverse("ai_bot"),
-            {"prompt": "Yes"},
+            reverse("sync_prescription_calendar"),
+            {"message_id": updated_rx["id"], "preview_id": updated_rx["payload_json"]["preview_id"]},
             follow=True,
         )
         self.assertEqual(sync_resp.status_code, 200)
@@ -608,7 +623,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertEqual(fresh_bot.status_code, 200)
         self.assertNotContains(fresh_bot, "vitamin_rx.png")
 
-    @patch("healthmeate.services.groq_api.read_prescription", return_value=RX_SAMPLE)
+    @patch("healthmeate.services.gemini_api.read_prescription", return_value=RX_SAMPLE)
     def test_ai_bot_prescription_confirm_syncs_google_calendar(self, read_prescription):
         from unittest.mock import MagicMock, patch
 
@@ -627,7 +642,10 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertFalse(MedicineSchedule.objects.filter(user=user, source="prescription").exists())
 
         with patch("healthmeate.services.google_calendar._get_calendar_service", return_value=fake_service):
-            resp = self.client.post(reverse("sync_prescription_calendar"), follow=True)
+            card = self.client.session["bot_chat_history"][-1]
+            resp = self.client.post(reverse("sync_prescription_calendar"), {
+                "message_id": card["id"], "preview_id": card["payload_json"]["preview_id"],
+            }, follow=True)
 
         self.assertEqual(resp.status_code, 200)
         self.assertNotIn("pending_prescription_reminders", self.client.session)

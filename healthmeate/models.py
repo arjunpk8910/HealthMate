@@ -338,6 +338,7 @@ class MedicineSchedule(models.Model):
     name = models.CharField(max_length=150)
     dose = models.CharField(max_length=80, default="Daily Dose")
     time_label = models.CharField(max_length=30, default="08:00 AM")
+    uses_default_time = models.BooleanField(default=False)
     instructions = models.CharField(max_length=200, blank=True)
     status = models.CharField(max_length=30, default="Pending")
     taken = models.BooleanField(default=False)

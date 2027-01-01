@@ -46,7 +46,16 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
   };
-  scrollToBottom(false);
+  function showLatest(smooth) {
+    const last = chatMessages.lastElementChild;
+    if (last?.querySelector(".assessment-card, .symptom-picker, .extracted-card") &&
+        last.offsetHeight > chatMessages.clientHeight && !chatMessages.hidden) {
+      last.scrollIntoView({ block: "start", behavior: smooth && !reducedMotion.matches ? "smooth" : "instant" });
+    } else {
+      scrollToBottom(smooth);
+    }
+  }
+  showLatest(false);
   let starting;
 
   // Start Screen -> reveal quick options & composer cleanly
@@ -84,31 +93,56 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   if (attachBtn) attachBtn.addEventListener("click", triggerFilePicker);
-  if (fileInput && fileChip) {
-    fileInput.addEventListener("change", () => {
-      if (fileInput.files && fileInput.files.length > 0) {
-        fileChip.textContent = fileInput.files[0].name;
-        if (fileChipWrap) fileChipWrap.hidden = false;
-        if (chatInput && !chatInput.value.trim()) {
-          chatInput.value = "Please extract schedule and set reminders.";
-        }
-        if (chatInput) chatInput.focus();
-      } else {
-        if (fileChipWrap) fileChipWrap.hidden = true;
-      }
-    });
+  const dropZone = chatForm.closest(".bot-shell");
+  const prescriptionWarning = document.getElementById("prescriptionWarning");
+  const attachmentError = document.getElementById("attachmentError");
+  function fileError(files) {
+    if (files.length !== 1) return "Attach one prescription at a time.";
+    if (!/\.(png|jpe?g|webp|pdf)$/i.test(files[0].name)) return "Choose a PNG, JPEG, WEBP or PDF file.";
+    if (files[0].size > 10 * 1024 * 1024) return "Choose a file up to 10 MB.";
+    return "";
   }
 
-  if (clearFileBtn && fileInput) {
-    clearFileBtn.addEventListener("click", () => {
-      fileInput.value = "";
-      if (fileChip) fileChip.textContent = "";
-      if (fileChipWrap) fileChipWrap.hidden = true;
-      if (chatInput && chatInput.value === "Please extract schedule and set reminders.") {
-        chatInput.value = "";
+  // Prevent navigation anywhere on the bot page, but leave normal text drops alone.
+  for (const type of ["dragover", "drop"]) {
+    document.addEventListener(type, event => {
+      const transfer = event.dataTransfer;
+      if (!transfer || (!transfer.types.includes("Files") && !transfer.files.length)) return;
+      event.preventDefault();
+      const inside = dropZone.contains(event.target);
+      dropZone.classList.toggle("drag-active", inside && type === "dragover");
+      if (type === "dragover") {
+        transfer.dropEffect = inside ? "copy" : "none";
+        return;
       }
+      if (!inside) return;
+      const files = event.dataTransfer.files;
+      attachmentError.textContent = fileError(files);
+      if (attachmentError.textContent) return;
+      if (chatForm.hidden) startForm.requestSubmit();
+      fileInput.files = files;
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
     });
   }
+  dropZone.addEventListener("dragleave", event => {
+    if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove("drag-active");
+  });
+
+  fileInput.addEventListener("change", () => {
+    const files = fileInput.files;
+    attachmentError.textContent = files.length ? fileError(files) : "";
+    if (attachmentError.textContent) fileInput.value = "";
+    const file = fileInput.files[0];
+    fileChip.textContent = file ? file.name : "";
+    fileChipWrap.hidden = !file;
+    prescriptionWarning.hidden = !file;
+    chatInput.focus();
+  });
+
+  clearFileBtn.addEventListener("click", () => {
+    fileInput.value = "";
+    fileInput.dispatchEvent(new Event("change"));
+  });
 
   let sending = false;
   const checkedSymptoms = (picker) => picker
@@ -133,6 +167,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!chip || sending) return;
     sendMessage(chip.dataset.prompt, { quick: true });
     if (chip.matches(".js-quick-upload")) triggerFilePicker();
+  });
+
+  chatMessages.addEventListener("submit", event => {
+    const button = event.submitter;
+    if (button?.name !== "preview_id") return;
+    if (sending || button.getAttribute("aria-busy") === "true") {
+      event.preventDefault();
+      return;
+    }
+    // Keep the submitter enabled so the browser sends its preview ID.
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Saving…";
   });
 
   chatForm.addEventListener("submit", (event) => {
@@ -182,18 +228,25 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       if (!response.ok || response.redirected) {
-        if (response.status === 400 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
+        if ([400, 503].includes(response.status) && response.headers.get("Content-Type")?.startsWith("text/plain")) {
           typing.textContent = await response.text();
         }
         throw new Error("Chat unavailable");
       }
       const fragment = document.createElement("template");
       const structured = response.headers.get("Content-Type")?.includes("application/json");
-      fragment.innerHTML = structured ? (await response.json()).html : await response.text();
+      const data = structured ? await response.json() : null;
+      fragment.innerHTML = data ? data.html : await response.text();
       const rows = [...fragment.content.querySelectorAll(".msg-row")];
       const reply = rows.pop();
       const sent = rows.pop();
       if (!sent?.matches(".user-row") || !reply?.matches(".bot-row")) throw new Error("Missing reply");
+      if (file && data?.status === "pending") {
+        const medicines = new Set(data.schedule.map(item => item.name)).size;
+        const count = data.schedule.length;
+        reply.querySelector(".extracted-head h3").textContent =
+          `Review ${count} reminder${count === 1 ? "" : "s"} for ${medicines} medicine${medicines === 1 ? "" : "s"}`;
+      }
       formatMessages(fragment.content);
       chatMessages.querySelectorAll(".quick-options-card, .symptom-picker").forEach(card => card.remove());
       for (const card of rows) {
@@ -211,6 +264,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (file && fileInput.files[0] === file) {
         fileInput.value = "";
         fileChipWrap.hidden = true;
+        prescriptionWarning.hidden = true;
+        fileChip.textContent = "";
       }
     } catch {
       outgoing.remove();
@@ -224,12 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelector(".reset-chat-btn").disabled = false;
       controls.forEach(btn => btn.disabled = false);
       chatMessages.querySelectorAll(".symptom-picker").forEach(updateAnalyzeButton);
-      const last = chatMessages.lastElementChild;
-      if (last.querySelector(".assessment-card, .symptom-picker") && last.offsetHeight > chatMessages.clientHeight) {
-        last.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "instant" : "smooth" });
-      } else {
-        scrollToBottom();
-      }
+      showLatest(true);
     }
   }
 
@@ -259,75 +309,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!editRxModal || !editRxMsgId || !editRxRows || !payloadContainer) return;
 
     editRxMsgId.value = msgId;
-    editRxRows.innerHTML = "";
-    const rows = payloadContainer.querySelectorAll(".rx-payload-row");
-    rows.forEach((row) => {
-      const block = document.createElement("div");
-      block.style.cssText =
-        "padding:10px; border:1px solid var(--line); border-radius:10px; display:flex; flex-direction:column; gap:6px; background:var(--page);";
-
-      const nameInput = document.createElement("input");
-      nameInput.type = "text";
-      nameInput.name = "med_name";
-      nameInput.placeholder = "Medicine Name";
-      nameInput.required = true;
-      nameInput.value = row.dataset.name || "";
-      nameInput.style.cssText =
-        "padding:7px 10px; border:1px solid var(--field-line); border-radius:8px; font-size:0.88rem; background:var(--surface); width:100%;";
-
-      const grid = document.createElement("div");
-      grid.style.cssText = "display:grid; grid-template-columns:1fr 1fr; gap:6px;";
-
-      const doseInput = document.createElement("input");
-      doseInput.type = "text";
-      doseInput.name = "med_dose";
-      doseInput.placeholder = "Dose / Strength";
-      doseInput.value = row.dataset.dose || "";
-      doseInput.style.cssText =
-        "padding:7px 10px; border:1px solid var(--field-line); border-radius:8px; font-size:0.85rem; background:var(--surface); min-width:0;";
-
-      const timeInput = document.createElement("input");
-      timeInput.type = "text";
-      timeInput.name = "med_time";
-      timeInput.placeholder = "Time (e.g. 08:00 AM)";
-      timeInput.value = row.dataset.time || "";
-      timeInput.style.cssText =
-        "padding:7px 10px; border:1px solid var(--field-line); border-radius:8px; font-size:0.85rem; background:var(--surface); min-width:0;";
-
-      grid.appendChild(doseInput);
-      grid.appendChild(timeInput);
-
-      const bottomGrid = document.createElement("div");
-      bottomGrid.style.cssText = "display:grid; grid-template-columns:1fr 95px; gap:6px;";
-
-      const instrInput = document.createElement("input");
-      instrInput.type = "text";
-      instrInput.name = "med_instructions";
-      instrInput.placeholder = "Instructions (After food)";
-      instrInput.value = row.dataset.instructions || "";
-      instrInput.style.cssText =
-        "padding:7px 10px; border:1px solid var(--field-line); border-radius:8px; font-size:0.85rem; background:var(--surface); min-width:0;";
-
-      const durInput = document.createElement("input");
-      durInput.type = "number";
-      durInput.name = "med_duration";
-      durInput.min = "1";
-      durInput.max = "90";
-      durInput.placeholder = "Days";
-      durInput.title = "Duration in days";
-      durInput.value = row.dataset.duration || "7";
-      durInput.style.cssText =
-        "padding:7px 10px; border:1px solid var(--field-line); border-radius:8px; font-size:0.85rem; background:var(--surface); min-width:0;";
-
-      bottomGrid.appendChild(instrInput);
-      bottomGrid.appendChild(durInput);
-
-      block.appendChild(nameInput);
-      block.appendChild(grid);
-      block.appendChild(bottomGrid);
-      editRxRows.appendChild(block);
-    });
-
+    editRxRows.replaceChildren(payloadContainer.content.cloneNode(true));
+    editRxModal.querySelector(".modal-card").scrollTop = 0;
     editRxModal.classList.add("open");
   });
 

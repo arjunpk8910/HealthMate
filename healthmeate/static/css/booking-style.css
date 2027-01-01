@@ -237,20 +237,38 @@
 }
 
 .doc-status-badge {
-  font-size: 0.74rem;
-  font-weight: 600;
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 3px 9px;
+  border: 1px solid;
   border-radius: 999px;
+  white-space: nowrap;
+}
+
+.doc-status-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-dot);
 }
 
 .badge-avail {
-  background: var(--green-soft);
-  color: var(--brand);
+  --status-dot: light-dark(#00b84c, #4ade80);
+  background: light-dark(#dcfce7, #103923);
+  border-color: light-dark(#86efac, #236e42);
+  color: light-dark(#09642d, #86efac);
 }
 
 .badge-busy {
-  background: var(--subtle);
-  color: var(--muted);
+  --status-dot: light-dark(#ef2525, #ff6060);
+  background: light-dark(#fee2e2, #481d22);
+  border-color: light-dark(#fca5a5, #91353d);
+  color: light-dark(#a5111a, #ffaaaa);
 }
 
 .doc-name {
