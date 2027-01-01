@@ -63,7 +63,7 @@ class GuestAccessTests(TestCase):
             self.assertEqual(self.client.post(reverse(page)).status_code, 403)
         for url in ("/profile/", "/settings/", "/admin-panel/", "/booking/1/ics/", "/reports/1/pdf/"):
             self.assertRedirects(self.client.get(url), f"/login/?next={url}", fetch_redirect_response=False)
-        for url in ("/vitals/update/", "/medicines/add/", "/booking/cancel/", "/bot/start/"):
+        for url in ("/vitals/update/", "/medicines/add/", "/booking/cancel/", "/bot/start/", "/bot/parse-prescription/"):
             self.assertEqual(self.client.post(url).status_code, 302)
         self.assertFalse(Appointment.objects.exists())
         self.assertEqual(get_user_model().objects.count(), 1)

@@ -471,7 +471,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertNotContains(response, "private error")
         self.assertNotContains(response, "test-only")
         upload = SimpleUploadedFile("vitamin.png", b"invalid", content_type="image/png")
-        response = self.client.post(reverse("ai_bot"), {"prescription_file": upload}, follow=True)
+        response = self.client.post(reverse("parse_prescription"), {"prescription_file": upload}, follow=True)
         self.assertContains(response, "No reminders were added")
         self.assertNotIn("pending_prescription_reminders", self.client.session)
         self.assertFalse(MedicineSchedule.objects.exists())
@@ -489,7 +489,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             "content": {"parts": [{"text": json.dumps({"medicines": RX_SAMPLE})}]},
         }]}
         upload = SimpleUploadedFile("rx.png", image.getvalue(), content_type="image/png")
-        response = self.client.post(reverse("ai_bot"), {"prescription_file": upload},
+        response = self.client.post(reverse("parse_prescription"), {"prescription_file": upload},
                                     HTTP_ACCEPT="application/json")
         self.assertEqual(post.call_args.args[0],
                          "https://generativelanguage.googleapis.com/v1beta/models/test-vision:generateContent")
@@ -546,7 +546,7 @@ class HealthMateAuthAndFlowTests(TestCase):
 
         fake_rx = SimpleUploadedFile("vitamin_rx.png", b"fake-image-bytes", content_type="image/png")
         upload_resp = self.client.post(
-            reverse("ai_bot"),
+            reverse("parse_prescription"),
             {"prompt": "Extract schedule", "prescription_file": fake_rx},
             follow=True,
         )
@@ -564,7 +564,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         # Upload again to test edit + confirmation flow
         fake_rx2 = SimpleUploadedFile("vitamin_rx2.png", b"fake-image-bytes", content_type="image/png")
         self.client.post(
-            reverse("ai_bot"),
+            reverse("parse_prescription"),
             {"prompt": "Extract schedule", "prescription_file": fake_rx2},
             follow=True,
         )
@@ -638,7 +638,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         fake_service.events.return_value.insert.return_value.execute.return_value = {"id": "gcal-evt-999"}
 
         fake_rx = SimpleUploadedFile("antibiotic_rx.png", b"fake-image-bytes", content_type="image/png")
-        self.client.post(reverse("ai_bot"), {"prompt": "Extract", "prescription_file": fake_rx}, follow=True)
+        self.client.post(reverse("parse_prescription"), {"prompt": "Extract", "prescription_file": fake_rx}, follow=True)
         self.assertFalse(MedicineSchedule.objects.filter(user=user, source="prescription").exists())
 
         with patch("healthmeate.services.google_calendar._get_calendar_service", return_value=fake_service):

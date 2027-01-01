@@ -1235,10 +1235,134 @@ def _compress_uploaded_image(uploaded_file, max_dim: int = 1600):
         return uploaded_file
 
 
+@login_required
+@never_cache
+@require_POST
+def parse_prescription(request):
+    """Create an editable session preview without activating reminders."""
+    uploaded_file = request.FILES.get("prescription_file")
+    if not uploaded_file or set(request.FILES) != {"prescription_file"}:
+        return JsonResponse({"error": "Attach one prescription image or PDF."}, status=400)
+    allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+    file_ext = Path(uploaded_file.name).suffix.lower()
+    error = None
+    if len(request.FILES.getlist("prescription_file")) != 1:
+        error = "Attach one prescription at a time."
+    elif file_ext not in allowed_exts:
+        error = "Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription."
+    elif not uploaded_file.size:
+        error = "This file is empty. Choose an image or PDF."
+    elif uploaded_file.size > 10 * 1024 * 1024:
+        error = "Prescription file is too large (max 10 MB)."
+    if error:
+        return JsonResponse({"error": error}, status=400)
+
+    chat_history = list(_get_session_chat_history(request))
+    first_new = len(chat_history)
+    refresh_id = None
+    prompt = request.POST.get("prompt", "").strip()
+    now_label = _format_human_time()
+    upload_dir = Path(settings.MEDIA_ROOT) / "prescriptions" / f"user_{request.user.id}"
+    try:
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        fs = FileSystemStorage(
+            location=upload_dir,
+            base_url=f"{settings.MEDIA_URL}prescriptions/user_{request.user.id}/",
+        )
+        file_to_save = _compress_uploaded_image(uploaded_file, max_dim=1600)
+        saved_name = fs.save(uploaded_file.name, file_to_save)
+    except OSError:
+        error = "The upload could not be stored. Please try again."
+        return JsonResponse({"error": error}, status=503)
+    request.session["bot_started"] = True
+    file_url = fs.url(saved_name)
+    saved_path = upload_dir / saved_name
+    saved_size = getattr(file_to_save, "size", uploaded_file.size)
+    size_mb = round(saved_size / (1024 * 1024), 2)
+    size_label = f"{size_mb} MB" if size_mb >= 0.1 else f"{max(1, saved_size // 1024)} KB"
+    is_image = file_ext in {".png", ".jpg", ".jpeg", ".webp"}
+
+    chat_history.append(
+        {
+            "id": _next_session_msg_id(chat_history),
+            "role": "user",
+            "msg_type": "prescription_upload",
+            "file_name": uploaded_file.name,
+            "file_size": size_label,
+            "file_url": file_url,
+            "is_image": is_image,
+            "text": prompt or "Please show me the prescription schedule for review.",
+            "time_label": now_label,
+        }
+    )
+
+    previous = request.session.pop("pending_prescription_reminders", None)
+    if previous:
+        refresh_id = previous["message_id"]
+        for row in chat_history:
+            if row["id"] == refresh_id and row.get("msg_type") == "extracted_schedule":
+                row["payload_json"]["status"] = "cancelled"
+    scan_error = (
+        "I couldn’t read a safe daily schedule. Check that the image clearly shows each "
+        "medicine, dose and frequency. No reminders were added."
+    )
+    try:
+        extracted_items = extract_prescription_items(saved_path)
+    except VisionUnavailable:
+        extracted_items = []
+        scan_error = "Gemini could not complete the scan. Please try again later. No reminders were added."
+    rx_msg_id = _next_session_msg_id(chat_history)
+    if not extracted_items:
+        chat_history.append({
+            "id": rx_msg_id,
+            "role": "assistant",
+            "msg_type": "text",
+            "text": scan_error,
+            "time_label": _format_human_time(),
+        })
+    else:
+        chat_history.append(
+            {
+                "id": rx_msg_id,
+                "role": "assistant",
+                "msg_type": "extracted_schedule",
+                "file_name": uploaded_file.name,
+                "time_label": _format_human_time(),
+                "payload_json": {
+                    "source_file": uploaded_file.name,
+                    "items": extracted_items,
+                    "synced": False,
+                    "status": "pending",
+                    "preview_id": secrets.token_urlsafe(24),
+                    "needs_details": any(item["unclear"] for item in extracted_items),
+                },
+            }
+        )
+        request.session["pending_prescription_reminders"] = {
+            "message_id": rx_msg_id,
+            "source_file": uploaded_file.name,
+            "items": extracted_items,
+        }
+    request.session["bot_chat_history"] = chat_history
+    request.session["bot_state"] = {"topic": None, "step": 0, "data": {}}
+    rows = chat_history[first_new:]
+    if refresh_id:
+        rows = [m for m in chat_history[:first_new] if m["id"] == refresh_id] + rows
+    return JsonResponse({
+        "message_id": rx_msg_id,
+        "status": "pending" if extracted_items else "failed",
+        "schedule": extracted_items,
+        "error": None if extracted_items else scan_error,
+        "html": render_to_string("healthmeate/chat_messages.html", {"chat_history": rows}, request=request),
+    })
+
+
 @guest_preview
 @login_required
 @never_cache
 def ai_bot(request):
+    if request.FILES:
+        return JsonResponse({"error": "Upload files using the prescription scanner."}, status=400)
     provision_user_health_data(request.user)
     chat_history = list(_get_session_chat_history(request))
 
@@ -1254,124 +1378,9 @@ def ai_bot(request):
         if selected:
             names = ", ".join(dict.fromkeys(selected))
             prompt = f"{names}\n{prompt}" if prompt else names
-        uploaded_file = request.FILES.get("prescription_file")
         now_label = _format_human_time()
 
-        if uploaded_file:
-            allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
-            file_ext = Path(uploaded_file.name).suffix.lower()
-            error = None
-            if len(request.FILES.getlist("prescription_file")) != 1:
-                error = "Attach one prescription at a time."
-            elif file_ext not in allowed_exts:
-                error = "Please upload a PNG, JPG, JPEG, WEBP image or PDF prescription."
-            elif not uploaded_file.size:
-                error = "This file is empty. Choose an image or PDF."
-            elif uploaded_file.size > 10 * 1024 * 1024:
-                error = "Prescription file is too large (max 10 MB)."
-            if error:
-                if ajax:
-                    return HttpResponse(error, status=400, content_type="text/plain")
-                messages.error(request, error)
-                return redirect("ai_bot")
-
-            upload_dir = Path(settings.MEDIA_ROOT) / "prescriptions" / f"user_{request.user.id}"
-            try:
-                upload_dir.mkdir(parents=True, exist_ok=True)
-                fs = FileSystemStorage(
-                    location=upload_dir,
-                    base_url=f"{settings.MEDIA_URL}prescriptions/user_{request.user.id}/",
-                )
-                file_to_save = _compress_uploaded_image(uploaded_file, max_dim=1600)
-                saved_name = fs.save(uploaded_file.name, file_to_save)
-            except OSError:
-                error = "The upload could not be stored. Please try again."
-                if ajax:
-                    return HttpResponse(error, status=503, content_type="text/plain")
-                messages.error(request, error)
-                return redirect("ai_bot")
-            file_url = fs.url(saved_name)
-            saved_path = upload_dir / saved_name
-            saved_size = getattr(file_to_save, "size", uploaded_file.size)
-            size_mb = round(saved_size / (1024 * 1024), 2)
-            size_label = f"{size_mb} MB" if size_mb >= 0.1 else f"{max(1, saved_size // 1024)} KB"
-            is_image = file_ext in {".png", ".jpg", ".jpeg", ".webp"}
-
-            chat_history.append(
-                {
-                    "id": _next_session_msg_id(chat_history),
-                    "role": "user",
-                    "msg_type": "prescription_upload",
-                    "file_name": uploaded_file.name,
-                    "file_size": size_label,
-                    "file_url": file_url,
-                    "is_image": is_image,
-                    "text": prompt or "Please show me the prescription schedule for review.",
-                    "time_label": now_label,
-                }
-            )
-
-            previous = request.session.pop("pending_prescription_reminders", None)
-            if previous:
-                refresh_id = previous["message_id"]
-                for row in chat_history:
-                    if row["id"] == refresh_id and row.get("msg_type") == "extracted_schedule":
-                        row["payload_json"]["status"] = "cancelled"
-            scan_error = (
-                "I couldn’t read a safe daily schedule. Check that the image clearly shows each "
-                "medicine, dose and frequency. No reminders were added."
-            )
-            try:
-                extracted_items = extract_prescription_items(saved_path)
-            except VisionUnavailable:
-                extracted_items = []
-                scan_error = "Gemini could not complete the scan. Please try again later. No reminders were added."
-            rx_msg_id = _next_session_msg_id(chat_history)
-            if not extracted_items:
-                chat_history.append({
-                    "id": rx_msg_id,
-                    "role": "assistant",
-                    "msg_type": "text",
-                    "text": scan_error,
-                    "time_label": _format_human_time(),
-                })
-            else:
-                chat_history.append(
-                    {
-                        "id": rx_msg_id,
-                        "role": "assistant",
-                        "msg_type": "extracted_schedule",
-                        "file_name": uploaded_file.name,
-                        "time_label": _format_human_time(),
-                        "payload_json": {
-                            "source_file": uploaded_file.name,
-                            "items": extracted_items,
-                            "synced": False,
-                            "status": "pending",
-                            "preview_id": secrets.token_urlsafe(24),
-                            "needs_details": any(item["unclear"] for item in extracted_items),
-                        },
-                    }
-                )
-                request.session["pending_prescription_reminders"] = {
-                    "message_id": rx_msg_id,
-                    "source_file": uploaded_file.name,
-                    "items": extracted_items,
-                }
-            request.session["bot_chat_history"] = chat_history
-            request.session["bot_state"] = {"topic": None, "step": 0, "data": {}}
-            if ajax or "application/json" in request.headers.get("Accept", ""):
-                rows = chat_history[first_new:]
-                if refresh_id:
-                    rows = [m for m in chat_history[:first_new] if m["id"] == refresh_id] + rows
-                return JsonResponse({
-                    "message_id": rx_msg_id,
-                    "status": "pending" if extracted_items else "failed",
-                    "schedule": extracted_items,
-                    "error": None if extracted_items else scan_error,
-                    "html": render_to_string("healthmeate/chat_messages.html", {"chat_history": rows}, request=request),
-                })
-        elif prompt:
+        if prompt:
             if prompt.casefold() in {"start over", "new chat", "reset chat"}:
                 _clear_bot_session(request, user=request.user)
                 request.session["bot_started"] = True

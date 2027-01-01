@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const chatInput = document.getElementById("chatInput");
   const sendBtn = document.getElementById("sendChatBtn");
   const attachBtn = document.getElementById("attachBtn");
+  const prescriptionForm = document.getElementById("prescriptionForm");
   const fileInput = document.getElementById("prescriptionFileInput");
   const fileChipWrap = document.getElementById("fileChipWrap");
   const fileChip = document.getElementById("fileChip");
@@ -165,8 +166,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const chip = event.target.closest(".js-quick-prompt");
     if (!chip || sending) return;
+    if (chip.matches(".js-quick-upload")) return triggerFilePicker();
     sendMessage(chip.dataset.prompt, { quick: true });
-    if (chip.matches(".js-quick-upload")) triggerFilePicker();
   });
 
   chatMessages.addEventListener("submit", event => {
@@ -191,10 +192,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const file = !quick && !symptoms.length && fileInput.files[0];
     if (sending || (!prompt && !file && !symptoms.length)) return;
     sending = true;
-    const body = new FormData(chatForm);
+    const form = file ? prescriptionForm : chatForm;
+    const body = new FormData(form);
     body.set("prompt", prompt);
     symptoms.forEach(value => body.append("symptoms", value));
-    if (!file) body.delete("prescription_file");
     if (!quick) chatInput.value = "";
     sendBtn.disabled = true;
     document.querySelector(".reset-chat-btn").disabled = true;
@@ -215,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
         location.reload();
         return;
       }
-      const response = await fetch(chatForm.action, {
+      const response = await fetch(form.action, {
         method: "POST",
         headers: {
           "X-Requested-With": "XMLHttpRequest",
@@ -228,7 +229,9 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       if (!response.ok || response.redirected) {
-        if ([400, 503].includes(response.status) && response.headers.get("Content-Type")?.startsWith("text/plain")) {
+        if (file && response.headers.get("Content-Type")?.includes("application/json")) {
+          typing.textContent = (await response.json()).error;
+        } else if ([400, 503].includes(response.status) && response.headers.get("Content-Type")?.startsWith("text/plain")) {
           typing.textContent = await response.text();
         }
         throw new Error("Chat unavailable");

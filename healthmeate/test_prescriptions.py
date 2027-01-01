@@ -40,13 +40,38 @@ class PrescriptionTests(TestCase):
         image = BytesIO()
         Image.new("RGB", (32, 32)).save(image, "PNG")
         file = SimpleUploadedFile("test.png", image.getvalue(), content_type="image/png")
-        return self.client.post(reverse("ai_bot"), {"prescription_file": file},
+        return self.client.post(reverse("parse_prescription"), {"prescription_file": file},
                                 HTTP_X_REQUESTED_WITH="XMLHttpRequest")
 
     def upload(self, entries):
         with patch("healthmeate.services.gemini_api._generate") as complete:
             complete.return_value = entries if isinstance(entries, str) else json.dumps({"medicines": entries})
             return self.post_image()
+
+    @patch("healthmeate.views.generate_health_reply")
+    @patch("healthmeate.views.sync_medicine_event")
+    @patch("healthmeate.views.has_google_calendar_tokens", return_value=True)
+    def test_scanner_is_separate_from_text_chat(self, tokens, sync, chat):
+        endpoint = reverse("parse_prescription")
+        page = self.client.get(reverse("ai_bot"))
+        self.assertContains(page, f'action="{endpoint}" enctype="multipart/form-data" id="prescriptionForm"')
+        self.assertEqual(self.client.get(endpoint).status_code, 405)
+        self.assertEqual(self.client.post(endpoint, {"prompt": "Hello"}).status_code, 400)
+        misplaced = self.client.post(reverse("ai_bot"), {
+            "prompt": "Scan", "prescription_file": SimpleUploadedFile("rx.png", b"data"),
+        })
+        self.assertEqual(misplaced.status_code, 400)
+        response = self.upload([dict(SAMPLE, timing_slots=[])])
+        data = response.json()
+        self.assertEqual(data["status"], "pending")
+        self.assertEqual([m["time_label"] for m in data["schedule"]], ["08:00 AM", "08:00 PM"])
+        self.assertIn("Edit Details", data["html"])
+        self.assertIn(">Confirm</button>", data["html"])
+        self.assertFalse(MedicineSchedule.objects.exists())
+        chat.assert_not_called()
+        sync.assert_not_called()
+        self.confirm()
+        self.assertEqual(sync.call_count, 2)
 
     def confirmation_fields(self):
         page = self.client.get(reverse("ai_bot")).content.decode()

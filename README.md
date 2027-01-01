@@ -22,6 +22,8 @@ GEMINI_VISION_MODEL=gemini-3.5-flash-lite
 GROQ_CHAT_MODEL=openai/gpt-oss-20b
 ```
 
+The upload picker and drag-and-drop composer send one multipart `prescription_file` to `POST /bot/parse-prescription/`. The response includes a JSON schedule and an editable preview. Text chat rejects files. Only Confirm submits the current preview ID to `/bot/sync-calendar/` to activate reminders and sync a connected calendar.
+
 Open `/bot/` after signing in. Local mode supports appointment and reminder tools without an API key. Groq enabled means the key is present. General chat sends the current prompt and up to 12 recent conversational messages to Groq. The server handles doctor lists, bookings and reminders through Django ORM queries. Starting over clears chat history, the selected doctor, pending offers and unconfirmed prescription reminders. Saved records remain in the database.
 
 Drop one PNG, JPEG, WEBP or PDF up to 10 MB into the chat or use the paperclip. Sending the message submits the attachment. Django sends the image to [Gemini](https://ai.google.dev/gemini-api/docs/image-understanding) with a [JSON schema](https://ai.google.dev/gemini-api/docs/structured-output). The chat receives the normalized schedule and editable preview in the JSON response. PDFs require Poppler's pdftoppm on the server and support up to three pages.

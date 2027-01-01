@@ -42,6 +42,7 @@ urlpatterns = [
     # ── AI Health Bot ───────────────────────────────────────────────────────────
     path("bot/", views.ai_bot, name="ai_bot"),
     path("bot/start/", views.start_bot, name="start_bot"),
+    path("bot/parse-prescription/", views.parse_prescription, name="parse_prescription"),
     path("bot/sync-calendar/", views.sync_prescription_calendar, name="sync_prescription_calendar"),
     path("bot/cancel-rx/", views.cancel_prescription_reminders, name="cancel_prescription_reminders"),
     path("bot/edit-rx/", views.edit_prescription, name="edit_prescription"),
