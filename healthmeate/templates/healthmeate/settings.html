@@ -461,12 +461,15 @@
 
           <div class="field-group">
             <label for="new_password">New Password</label>
-            <input type="password" id="new_password" name="new_password" minlength="6" required autocomplete="new-password" placeholder="Min 6 characters">
+            <input type="password" id="new_password" name="new_password" aria-describedby="password-requirements" minlength="8" required autocomplete="new-password">
           </div>
 
           <div class="field-group">
             <label for="confirm_password">Confirm New Password</label>
-            <input type="password" id="confirm_password" name="confirm_password" minlength="6" required autocomplete="new-password" placeholder="Repeat new password">
+            <input type="password" id="confirm_password" name="confirm_password" minlength="8" required autocomplete="new-password" placeholder="Repeat new password">
+          </div>
+          <div class="field-group full">
+            {% include "healthmeate/password_requirements.html" %}
           </div>
         </div>
 

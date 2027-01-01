@@ -8,8 +8,15 @@ import requests as http_requests
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, get_user_model, login as auth_login, logout as auth_logout
+from django.contrib.auth import (
+    authenticate,
+    get_user_model,
+    login as auth_login,
+    logout as auth_logout,
+    update_session_auth_hash,
+)
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.contrib.auth.tokens import default_token_generator
 from django.dispatch import receiver
@@ -81,6 +88,33 @@ def _get_active_appointment(user):
 # ---------------------------------------------------------------------------
 
 
+def _password_validation_error(password, user):
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        return " ".join(exc.messages)
+    return None
+
+
+def _change_password(request):
+    user = request.user
+    if user.has_usable_password() and not user.check_password(request.POST.get("current_password", "")):
+        messages.error(request, "Current password is incorrect.")
+        return
+
+    password = request.POST.get("new_password", "")
+    error = _password_validation_error(password, user)
+    if error:
+        messages.error(request, error)
+    elif password != request.POST.get("confirm_password", ""):
+        messages.error(request, "New passwords do not match.")
+    else:
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+        messages.success(request, "Password changed successfully. You are still logged in.")
+
+
 @never_cache
 @ensure_csrf_cookie
 def login_view(request):
@@ -145,8 +179,9 @@ def register_view(request):
             except ValidationError:
                 error = "Please enter a valid email address."
 
-        if not error and len(password) < 6:
-            error = "Password must be at least 6 characters long."
+        user_fields = {"username": email_value, "email": email_value, "first_name": full_name[:30]}
+        if not error:
+            error = _password_validation_error(password, User(**user_fields))
 
         if not error and User.objects.filter(Q(email__iexact=email_value) | Q(username__iexact=email_value)).exists():
             error = "An account with this email already exists. Please login."
@@ -154,12 +189,7 @@ def register_view(request):
         if error:
             messages.error(request, error)
         else:
-            user = User.objects.create_user(
-                username=email_value,
-                email=email_value,
-                password=password,
-                first_name=full_name[:30],
-            )
+            user = User.objects.create_user(password=password, **user_fields)
             provision_user_health_data(user, full_name=full_name)
             auth_login(request, user)
             messages.success(request, f"Welcome to HealthMate, {full_name.split()[0]}! Connect Google Calendar or skip to continue.")
@@ -240,13 +270,14 @@ def reset_password_view(request, uidb64, token):
     if request.method == "POST" and valid_link:
         password = request.POST.get("password", "")
         confirm_password = request.POST.get("confirm_password", "")
-        if len(password) < 6:
-            messages.error(request, "Password must be at least 6 characters long.")
+        error = _password_validation_error(password, user)
+        if error:
+            messages.error(request, error)
         elif password != confirm_password:
             messages.error(request, "Passwords do not match.")
         else:
             user.set_password(password)
-            user.save()
+            user.save(update_fields=["password"])
             messages.success(request, "Your password has been reset successfully. Please login.")
             return redirect("login")
 
@@ -1854,27 +1885,7 @@ def profile_view(request):
             messages.success(request, "Emergency contact saved successfully.")
 
         elif action == "change_password":
-            # ── Change password ───────────────────────────────────────────────
-            new_pw = request.POST.get("new_password", "")
-            confirm_pw = request.POST.get("confirm_password", "")
-
-            if request.user.has_usable_password():
-                current_pw = request.POST.get("current_password", "")
-                if not request.user.check_password(current_pw):
-                    messages.error(request, "Current password is incorrect.")
-                    return redirect("profile")
-
-            if len(new_pw) < 6:
-                messages.error(request, "New password must be at least 6 characters.")
-            elif new_pw != confirm_pw:
-                messages.error(request, "New passwords do not match.")
-            else:
-                request.user.set_password(new_pw)
-                request.user.save()
-                # Re-login so the session stays valid after password change
-                from django.contrib.auth import update_session_auth_hash
-                update_session_auth_hash(request, request.user)
-                messages.success(request, "Password changed successfully. You are still logged in.")
+            _change_password(request)
 
         return redirect("profile")
 
@@ -2003,27 +2014,7 @@ def settings_view(request):
             return redirect("settings")
 
         elif action == "change_password":
-            new_pw = request.POST.get("new_password", "")
-            confirm_pw = request.POST.get("confirm_password", "")
-
-            if request.user.has_usable_password():
-                current_pw = request.POST.get("current_password", "")
-                if not request.user.check_password(current_pw):
-                    messages.error(request, "Current password is incorrect.")
-                    return redirect("settings")
-
-            if len(new_pw) < 6:
-                messages.error(request, "New password must be at least 6 characters long.")
-                return redirect("settings")
-            if new_pw != confirm_pw:
-                messages.error(request, "New passwords do not match.")
-                return redirect("settings")
-
-            request.user.set_password(new_pw)
-            request.user.save()
-            from django.contrib.auth import update_session_auth_hash
-            update_session_auth_hash(request, request.user)
-            messages.success(request, "Password updated successfully. You remain logged in.")
+            _change_password(request)
             return redirect("settings")
 
         elif action == "preferences":

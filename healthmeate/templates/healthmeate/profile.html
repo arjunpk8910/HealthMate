@@ -408,8 +408,7 @@
     <div class="profile-card">
       <h3>🔒 Change Password</h3>
       <div class="security-info">
-        🔐 Your password is stored securely using strong encryption (PBKDF2-SHA256).
-        It is <strong>never</strong> stored as plain text. Only you can change it.
+        {% include "healthmeate/password_requirements.html" %}
       </div>
       <form method="post" action="{% url 'profile' %}">
         {% csrf_token %}
@@ -417,17 +416,17 @@
         <div class="form-grid single">
           {% if has_usable_password %}
             <div class="form-field">
-              <label>Current Password</label>
-              <input type="password" name="current_password" placeholder="Enter current password" required autocomplete="current-password">
+              <label for="current_password">Current Password</label>
+              <input type="password" id="current_password" name="current_password" placeholder="Enter current password" required autocomplete="current-password">
             </div>
           {% endif %}
           <div class="form-field">
-            <label>New Password</label>
-            <input type="password" name="new_password" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password">
+            <label for="new_password">New Password</label>
+            <input type="password" id="new_password" name="new_password" aria-describedby="password-requirements" required minlength="8" autocomplete="new-password">
           </div>
           <div class="form-field">
-            <label>Confirm New Password</label>
-            <input type="password" name="confirm_password" placeholder="Repeat new password" required minlength="6" autocomplete="new-password">
+            <label for="confirm_password">Confirm New Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" placeholder="Repeat new password" required minlength="8" autocomplete="new-password">
           </div>
         </div>
         <br>

@@ -65,10 +65,11 @@
         name="password"
         id="registerPassword"
         class="auth-input has-toggle"
-        placeholder="Password (min 6 characters)"
+        placeholder="Password"
         aria-label="Password"
+        aria-describedby="password-requirements"
         autocomplete="new-password"
-        minlength="6"
+        minlength="8"
         required
       >
       <button type="button" class="pwd-toggle-btn" data-toggle-pwd="registerPassword" aria-label="Show password">
@@ -78,6 +79,7 @@
       </button>
     </div>
 
+    {% include "healthmeate/password_requirements.html" %}
     <button type="submit" class="auth-submit-btn">Register</button>
   </form>
   <div class="auth-or-divider"><span>or</span></div>

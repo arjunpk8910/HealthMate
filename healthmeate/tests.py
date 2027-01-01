@@ -36,7 +36,8 @@ class HealthMateAuthAndFlowTests(TestCase):
     def tearDownClass(cls):
         super().tearDownClass()
         _TEMP_MEDIA.cleanup()
-    def _register_user(self, full_name="Arjun Menon", email="arjun@example.com", password="password123"):
+
+    def _register_user(self, full_name="Arjun Menon", email="arjun@example.com", password="Fern_72X"):
         return self.client.post(
             reverse("register"),
             {"full_name": full_name, "email": email, "password": password},
@@ -63,7 +64,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertContains(forgot_resp, "Reset Password")
 
     def test_register_login_logout_and_password_reset(self):
-        reg_resp = self._register_user("Priya Nair", "priya@example.com", "secret123")
+        reg_resp = self._register_user("Priya Nair", "priya@example.com")
         self.assertEqual(reg_resp.status_code, 200)
         self.assertContains(reg_resp, "Connect Google Account")
         dash_resp = self.client.get(reverse("dashboard"))
@@ -78,7 +79,7 @@ class HealthMateAuthAndFlowTests(TestCase):
 
         # Duplicate registration rejected
         self.client.get(reverse("logout_view"))
-        dup_resp = self._register_user("Priya Nair", "priya@example.com", "secret123")
+        dup_resp = self._register_user("Priya Nair", "priya@example.com")
         self.assertContains(dup_resp, "already exists")
 
         # Invalid password rejected
@@ -100,9 +101,10 @@ class HealthMateAuthAndFlowTests(TestCase):
             self.assertIsNotNone(match)
             reset_path = match.group(1)
 
+        new_password = "Orbit9#River"
         reset_resp = self.client.post(
             reset_path,
-            {"password": "newpassword123", "confirm_password": "newpassword123"},
+            {"password": new_password, "confirm_password": new_password},
             follow=True,
         )
         self.assertContains(reset_resp, "reset successfully")
@@ -110,7 +112,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         # Login with new password
         ok_login = self.client.post(
             reverse("login"),
-            {"email": "priya@example.com", "password": "newpassword123"},
+            {"email": "priya@example.com", "password": new_password},
             follow=True,
         )
         self.assertEqual(ok_login.status_code, 200)
@@ -826,7 +828,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertEqual(report_pdf["Content-Type"], "application/pdf")
 
     def test_user_data_isolation(self):
-        self._register_user("User One", "one@example.com", "pass1234")
+        self._register_user("User One", "one@example.com")
         user_one = User.objects.get(email="one@example.com")
         self.client.post(
             reverse("add_medicine"),
@@ -836,7 +838,7 @@ class HealthMateAuthAndFlowTests(TestCase):
         self.assertIsNotNone(med_one)
         self.client.get(reverse("logout_view"))
 
-        self._register_user("User Two", "two@example.com", "pass1234")
+        self._register_user("User Two", "two@example.com")
         resp = self.client.post(reverse("toggle_medicine"), {"med_id": med_one.id})
         self.assertEqual(resp.status_code, 404)
 
@@ -953,7 +955,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             {
                 "full_name": "Tunnel User",
                 "email": "tunnel@example.com",
-                "password": "password123",
+                "password": "Fern_72X",
                 "csrfmiddlewaretoken": token,
             },
             HTTP_ORIGIN="https://my-app-8000.inc1.devtunnels.ms",
@@ -970,7 +972,7 @@ class HealthMateAuthAndFlowTests(TestCase):
             {
                 "full_name": "Proxy User",
                 "email": "proxy@example.com",
-                "password": "password123",
+                "password": "Fern_72X",
                 "csrfmiddlewaretoken": tok2,
             },
             HTTP_X_FORWARDED_PROTO="https",

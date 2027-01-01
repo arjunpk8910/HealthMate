@@ -1,5 +1,16 @@
 # HealthMate
 
+## Passwords
+
+New passwords must contain at least 8 characters, including an uppercase letter,
+a lowercase letter, a decimal digit and a punctuation mark or symbol. Spaces
+do not count as special characters. Django also checks for common passwords and
+similarity to account details.
+
+To create or update the local development admin with `python manage.py ensure_admin`,
+set `DJANGO_SUPERUSER_PASSWORD` in the command's environment. The command validates
+the password before saving and never prints it.
+
 ## Health bot
 
 Create a key in the [Groq console](https://console.groq.com/keys). Set `GROQ_API_KEY` in the server environment or the ignored `.env` beside `manage.py`. Restart Django after changing settings. Never commit the key or put it in JavaScript.
