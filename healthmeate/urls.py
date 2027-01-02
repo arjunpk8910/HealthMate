@@ -19,6 +19,7 @@ urlpatterns = [
 
     # ── Dashboard & Vitals & Medicines ─────────────────────────────────────────
     path("", views.dashboard, name="dashboard"),
+    path("api/medicine-schedule/sync-calendar", views.manual_medicine_sync, name="manual_medicine_sync"),
     path("medicines/toggle/", views.toggle_medicine, name="toggle_medicine"),
     path("medicines/add/", views.add_medicine, name="add_medicine"),
     path("medicines/delete/", views.delete_medicine, name="delete_medicine"),
@@ -43,7 +44,10 @@ urlpatterns = [
     path("bot/", views.ai_bot, name="ai_bot"),
     path("bot/start/", views.start_bot, name="start_bot"),
     path("bot/parse-prescription/", views.parse_prescription, name="parse_prescription"),
+    path("bot/prescription-entry/", views.prescription_entry_mode, name="prescription_entry_mode"),
+    path("bot/manual-prescription/", views.confirm_manual_prescription, name="confirm_manual_prescription"),
     path("bot/sync-calendar/", views.sync_prescription_calendar, name="sync_prescription_calendar"),
+    path("bot/retry-calendar-sync/", views.retry_prescription_sync, name="retry_prescription_sync"),
     path("bot/cancel-rx/", views.cancel_prescription_reminders, name="cancel_prescription_reminders"),
     path("bot/edit-rx/", views.edit_prescription, name="edit_prescription"),
     path("bot/reset/", views.reset_chat, name="reset_chat"),

@@ -5,7 +5,7 @@
 {% block meta_description %}View your upcoming doctor appointments, daily medicine checklist, vitals, and recent lab reports on your HealthMate Dashboard.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/dashboard-style.css' %}?v=8">
 {% endblock %}
 
 {% block content %}
@@ -76,7 +76,7 @@
   </div>
 
   <div class="dash-card">
-    <div class="card-head">
+    <div class="card-head medicine-head">
       <div class="card-head-left">
         <span class="card-icon-svg">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--green-icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -85,7 +85,23 @@
         </span>
         <h3>Today's Medicine Schedule</h3>
       </div>
-      <button type="button" class="btn-outline-sm" style="padding: 5px 10px; font-size: 0.78rem;" data-modal-open="addMedicineModal">+ Add Dose</button>
+      <div class="medicine-actions">
+        <form id="medicineSync" method="post" action="{% url 'manual_medicine_sync' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-outline-sm" title="Sync all pending doses to Google Calendar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 3v6h-6M3 21v-6h6M3.5 9a9 9 0 0 1 15-3l2.5 3M20.5 15a9 9 0 0 1-15 3L3 15"/>
+            </svg>
+            <span>Manual Sync</span>
+          </button>
+        </form>
+        <button type="button" class="btn-outline-sm" data-modal-open="addMedicineModal">+ Add Dose</button>
+      </div>
+    </div>
+    <div id="medicineSyncNotice" role="status" aria-live="polite" aria-atomic="true">
+      <span></span>
+      <a hidden href="{% url 'google_calendar_connect' %}?next={% url 'dashboard' %}">Connect Google Calendar</a>
     </div>
 
     <div class="med-list">
@@ -98,7 +114,7 @@
               <input type="checkbox" onchange="this.form.submit()" {% if med.taken %}checked{% endif %}>
               <div>
                 <div class="med-name">{{ med.name }}</div>
-                <div class="med-sub">{{ med.dose }} • {{ med.time_label }}{% if med.uses_default_time %} (default reminder time){% endif %} • {{ med.status }}</div>
+                <div class="med-sub">{{ med.dose }} • {{ med.time_label }}{% if med.uses_default_time %} (default reminder time){% endif %} • <span class="dose-status">{{ med.status }}</span></div>
               </div>
             </label>
           </form>
@@ -109,7 +125,7 @@
           </form>
         </div>
       {% empty %}
-        <div class="empty-booking-box" style="padding: 8px 0;">
+        <div class="empty-booking-box">
           <p class="muted-note">No medicines scheduled for today.</p>
           <a href="{% url 'ai_bot' %}" class="btn-outline-sm" style="font-size: 0.8rem;">Upload Prescription in AI Bot</a>
         </div>
@@ -340,6 +356,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{% static 'js/medicine-sync.js' %}?v=2" defer></script>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-modal-open]").forEach((btn) => {

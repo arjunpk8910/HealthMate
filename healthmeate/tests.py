@@ -27,10 +27,10 @@ User = get_user_model()
 _TEMP_MEDIA = tempfile.TemporaryDirectory()
 
 
-RX_SAMPLE = [{"start_date": timezone.localdate().isoformat(), "name": "Test reminder", "dosage": "Test dose", "timing_slots": ["09:00 AM"], "duration_days": 5}]
+RX_SAMPLE = [{"start_date": timezone.localdate().isoformat(), "name": "Test reminder", "dosage": "Test dose", "frequency": "OD", "timing_slots": ["09:00 AM"], "duration_days": 5}]
 
 
-@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name, GROQ_API_KEY="", GEMINI_API_KEY="")
+@override_settings(MEDIA_ROOT=_TEMP_MEDIA.name, GROQ_API_KEY="", GEMINI_API_KEY="", GOOGLE_VISION_API_KEY="")
 class HealthMateAuthAndFlowTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -802,10 +802,57 @@ class HealthMateAuthAndFlowTests(TestCase):
         prof_resp = self.client.get(reverse("profile"))
         self.assertEqual(prof_resp.status_code, 200)
         self.assertNotContains(prof_resp, "None bpm")
+        self.assertNotContains(prof_resp, "{#")
+        self.assertNotContains(prof_resp, "#}")
+        self.assertNotContains(prof_resp, "═══")
+        prof_html = prof_resp.content.decode()
+        self.assertIn('id="tab-personal" class="profile-section active"', prof_html)
+        for tab in ("medical", "emergency", "appointments", "security"):
+            self.assertIn(f'id="tab-{tab}" class="profile-section" role="tabpanel" aria-labelledby="tab-btn-{tab}" aria-hidden="true" hidden', prof_html)
+
+        # Redirect from /profile without trailing slash resolves cleanly to /profile/
+        redirect_resp = self.client.get("/profile", follow=False)
+        self.assertEqual(redirect_resp.status_code, 301)
+        self.assertTrue(redirect_resp.url.endswith("/profile/"))
 
         settings_resp = self.client.get(reverse("settings"))
         self.assertEqual(settings_resp.status_code, 200)
         self.assertContains(settings_resp, "Authorize Google Calendar")
+        self.assertNotContains(settings_resp, "View Medical Summary")
+        self.assertContains(settings_resp, f'<a href="{reverse("profile")}" class="btn-stone">More Settings</a>')
+        for redundant_input in ('name="current_password"', 'name="new_password"', 'name="full_name"', 'name="emergency_contact_name"'):
+            self.assertNotContains(settings_resp, redundant_input)
+
+        # Verify shared sidebar structure and active-state highlighting across routes
+        sidebar_routes = [
+            ("dashboard", reverse("dashboard")),
+            ("dr_booking", reverse("dr_booking")),
+            ("ai_bot", reverse("ai_bot")),
+            ("workout_plans", reverse("workout_plans")),
+            ("reports", reverse("reports")),
+        ]
+        for route_name, active_href in sidebar_routes:
+            with self.subTest(route=route_name):
+                r = self.client.get(reverse(route_name))
+                self.assertEqual(r.status_code, 200)
+                html = r.content.decode()
+                self.assertNotIn("View Medical Summary", html)
+                self.assertIn(f'<a href="{active_href}" class="nav-link active" aria-current="page">', html)
+                self.assertEqual(html.count('class="nav-link active" aria-current="page"'), 1)
+                for label in ("Dashboard", "Dr Booking", "AI Health Bot", "Workout Plans", "Reports", "Logout"):
+                    self.assertIn(f"<span>{label}</span>", html)
+                self.assertNotIn("<span>Settings</span>", html)
+                profile_panel = html.split('id="profilePanel"', 1)[1].split("</div>", 2)[1]
+                self.assertIn(f'<a href="{reverse("settings")}" class="dropdown-link">Settings</a>', profile_panel)
+
+        for route_name in ("settings", "profile"):
+            with self.subTest(route=route_name):
+                r = self.client.get(reverse(route_name))
+                self.assertEqual(r.status_code, 200)
+                html = r.content.decode()
+                self.assertNotIn("<span>Settings</span>", html)
+                profile_panel = html.split('id="profilePanel"', 1)[1].split("</div>", 2)[1]
+                self.assertIn(f'<a href="{reverse("settings")}" class="dropdown-link">Settings</a>', profile_panel)
 
     def test_workout_toggle_updates_weekly_log_and_pdfs(self):
         self._register_user()

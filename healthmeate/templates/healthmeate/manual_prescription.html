@@ -1,0 +1,129 @@
+<form method="post" action="{% url 'confirm_manual_prescription' %}" class="manual-rx extracted-card" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="message_id" value="{{ item.id }}">
+  <input type="hidden" name="manual_token" value="{{ item.manual.token }}">
+  <h3>Enter Medicine Details</h3>
+  <p>No reminders were added yet. Review {{ item.file_name }} and choose your daily schedule presets below. Ask your pharmacist if any instructions are unclear.</p>
+  <div class="manual-rows">
+    {% for row in item.manual.rows %}
+      <fieldset class="rx-edit-row">
+        <legend>Medication {{ forloop.counter }}</legend>
+        <label class="rx-field">
+          <span>Medicine Name</span>
+          <input type="text" name="name" value="{{ row.name }}" maxlength="150" placeholder="e.g., Amoxicillin" required>
+          <span class="rx-field-error" data-error-for="name" role="alert"></span>
+        </label>
+        <label class="rx-field">
+          <span>Dosage Strength &amp; Form</span>
+          <input type="text" name="dosage" value="{{ row.dosage }}" maxlength="80" placeholder="e.g., 500 mg Tablet" required>
+          <span class="rx-field-error" data-error-for="dosage" role="alert"></span>
+        </label>
+        <div class="rx-wide rx-schedule-group">
+          <span class="rx-group-label">When to Take It</span>
+          <input type="hidden" name="frequency" value="{{ row.frequency }}">
+          <div class="rx-presets" role="group" aria-label="When to Take It">
+            <button type="button" data-frequency="Morning" data-times="08:00" aria-pressed="{% if row.frequency == 'Morning' %}true{% else %}false{% endif %}">Morning</button>
+            <button type="button" data-frequency="Noon" data-times="13:00" aria-pressed="{% if row.frequency == 'Noon' %}true{% else %}false{% endif %}">Noon</button>
+            <button type="button" data-frequency="Night" data-times="21:00" aria-pressed="{% if row.frequency == 'Night' %}true{% else %}false{% endif %}">Night</button>
+            <button type="button" data-frequency="Morning & Noon" data-times="08:00,13:00" aria-pressed="{% if row.frequency == 'Morning & Noon' %}true{% else %}false{% endif %}">Morning &amp; Noon</button>
+            <button type="button" data-frequency="Noon & Night" data-times="13:00,21:00" aria-pressed="{% if row.frequency == 'Noon & Night' %}true{% else %}false{% endif %}">Noon &amp; Night</button>
+            <button type="button" data-frequency="Morning & Night" data-times="08:00,21:00" aria-pressed="{% if row.frequency == 'Morning & Night' %}true{% else %}false{% endif %}">Morning &amp; Night</button>
+            <button type="button" data-frequency="Morning, Noon, Night" data-times="08:00,13:00,21:00" aria-pressed="{% if row.frequency == 'Morning, Noon, Night' %}true{% else %}false{% endif %}">Morning, Noon, Night</button>
+          </div>
+          <span class="rx-field-error" data-error-for="frequency" role="alert"></span>
+          <div class="rx-times"{% if not row.times %} hidden{% endif %}>
+            {% for clock in row.times %}
+              <label>Reminder Time {{ forloop.counter }}<input type="time" name="time_{{ forloop.parentloop.counter0 }}" value="{{ clock }}" required></label>
+            {% endfor %}
+          </div>
+          <span class="rx-field-error" data-error-for="times" role="alert"></span>
+        </div>
+        <label class="rx-field">
+          <span>Meal Timing</span>
+          <select name="meal_timing">
+            <option value="Before Meal" {% if row.meal_timing == "Before Meal" %}selected{% endif %}>Before Meal</option>
+            <option value="After Meal" {% if row.meal_timing == "After Meal" %}selected{% endif %}>After Meal</option>
+            <option value="With Meal" {% if row.meal_timing == "With Meal" %}selected{% endif %}>With Meal</option>
+            <option value="Any Time" {% if not row.meal_timing or row.meal_timing == "Any Time" %}selected{% endif %}>Any Time</option>
+          </select>
+        </label>
+        <label class="rx-field">
+          <span>Number of Days (Treatment Duration)</span>
+          <input type="number" name="duration_days" value="{{ row.duration_days|default:'' }}" min="1" max="90" step="1" placeholder="e.g., 5" required>
+          <span class="rx-field-error" data-error-for="duration_days" role="alert"></span>
+        </label>
+        <label class="rx-field">
+          <span>Start Date</span>
+          <input type="date" name="start_date" value="{{ row.start_date }}" required>
+          <span class="rx-field-error" data-error-for="start_date" role="alert"></span>
+        </label>
+        <label class="rx-field rx-wide">
+          <span>Extra Doctor Instructions (Optional Notes)</span>
+          <input type="text" name="instructions" value="{{ row.instructions }}" maxlength="180" placeholder="e.g., Take with a full glass of water">
+          <span class="rx-field-error" data-error-for="instructions" role="alert"></span>
+        </label>
+        <button type="button" class="btn-cancel-rx rx-remove">Remove medication</button>
+      </fieldset>
+    {% endfor %}
+  </div>
+  <template class="rx-row-template">
+    <fieldset class="rx-edit-row">
+      <legend>Medication</legend>
+      <label class="rx-field">
+        <span>Medicine Name</span>
+        <input type="text" name="name" value="" maxlength="150" placeholder="e.g., Amoxicillin" required>
+        <span class="rx-field-error" data-error-for="name" role="alert"></span>
+      </label>
+      <label class="rx-field">
+        <span>Dosage Strength &amp; Form</span>
+        <input type="text" name="dosage" value="" maxlength="80" placeholder="e.g., 500 mg Tablet" required>
+        <span class="rx-field-error" data-error-for="dosage" role="alert"></span>
+      </label>
+      <div class="rx-wide rx-schedule-group">
+        <span class="rx-group-label">When to Take It</span>
+        <input type="hidden" name="frequency" value="">
+        <div class="rx-presets" role="group" aria-label="When to Take It">
+          <button type="button" data-frequency="Morning" data-times="08:00" aria-pressed="false">Morning</button>
+          <button type="button" data-frequency="Noon" data-times="13:00" aria-pressed="false">Noon</button>
+          <button type="button" data-frequency="Night" data-times="21:00" aria-pressed="false">Night</button>
+          <button type="button" data-frequency="Morning & Noon" data-times="08:00,13:00" aria-pressed="false">Morning &amp; Noon</button>
+          <button type="button" data-frequency="Noon & Night" data-times="13:00,21:00" aria-pressed="false">Noon &amp; Night</button>
+          <button type="button" data-frequency="Morning & Night" data-times="08:00,21:00" aria-pressed="false">Morning &amp; Night</button>
+          <button type="button" data-frequency="Morning, Noon, Night" data-times="08:00,13:00,21:00" aria-pressed="false">Morning, Noon, Night</button>
+        </div>
+        <span class="rx-field-error" data-error-for="frequency" role="alert"></span>
+        <div class="rx-times" hidden></div>
+        <span class="rx-field-error" data-error-for="times" role="alert"></span>
+      </div>
+      <label class="rx-field">
+        <span>Meal Timing</span>
+        <select name="meal_timing">
+          <option value="Before Meal">Before Meal</option>
+          <option value="After Meal">After Meal</option>
+          <option value="With Meal">With Meal</option>
+          <option value="Any Time" selected>Any Time</option>
+        </select>
+      </label>
+      <label class="rx-field">
+        <span>Number of Days (Treatment Duration)</span>
+        <input type="number" name="duration_days" value="" min="1" max="90" step="1" placeholder="e.g., 5" required>
+        <span class="rx-field-error" data-error-for="duration_days" role="alert"></span>
+      </label>
+      <label class="rx-field">
+        <span>Start Date</span>
+        <input type="date" name="start_date" value="" required>
+        <span class="rx-field-error" data-error-for="start_date" role="alert"></span>
+      </label>
+      <label class="rx-field rx-wide">
+        <span>Extra Doctor Instructions (Optional Notes)</span>
+        <input type="text" name="instructions" value="" maxlength="180" placeholder="e.g., Take with a full glass of water">
+        <span class="rx-field-error" data-error-for="instructions" role="alert"></span>
+      </label>
+      <button type="button" class="btn-cancel-rx rx-remove">Remove medication</button>
+    </fieldset>
+  </template>
+  <button class="btn-edit-rx rx-add" type="button">+ Add medication</button>
+  <p>Review the complete schedule next. Nothing is saved or synced until you confirm.</p>
+  <div class="rx-error" role="alert"></div>
+  <button type="submit" class="btn-sync-cal">Review schedule</button>
+</form>

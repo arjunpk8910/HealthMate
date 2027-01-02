@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Settings — HealthMate{% endblock %}
-{% block meta_description %}Update your HealthMate passport photo, personal profile, Google Calendar sync preferences, and account password.{% endblock %}
+{% block meta_description %}Manage your HealthMate passport photo and Google Calendar sync preferences.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -27,17 +27,24 @@
   }
   .settings-grid {
     display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 18px;
     align-items: start;
+  }
+  .settings-grid > * {
+    min-width: 0;
   }
   .settings-card {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 18px;
-    padding: 24px;
+    padding: 22px;
+    min-width: 0;
     box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
-    margin-bottom: 20px;
+    margin-bottom: 18px;
+  }
+  .settings-card:last-child {
+    margin-bottom: 0;
   }
   .settings-card h2 {
     font-size: 1.08rem;
@@ -237,7 +244,7 @@
   }
   @media (max-width: 960px) {
     .settings-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 600px) {
@@ -263,13 +270,13 @@
 <div class="settings-header">
   <div>
     <h1>Account &amp; Profile Settings</h1>
-    <p>Manage your passport photo, personal details, emergency contact, and security preferences.</p>
+    <p>Manage your passport photo and connected account preferences.</p>
   </div>
-  <a href="{% url 'profile' %}" class="btn-stone">View Medical Summary</a>
+  <a href="{% url 'profile' %}" class="btn-stone">More Settings</a>
 </div>
 
 <div class="settings-grid">
-  <!-- Left Column: Passport Photo & Google Connection -->
+  <!-- Left Column: Passport Photo -->
   <div>
     <section class="settings-card">
       <h2>Passport / Profile Photo</h2>
@@ -304,7 +311,10 @@
         {% endif %}
       </div>
     </section>
+  </div>
 
+  <!-- Right Column: Connected Accounts & Profile Settings Shortcut -->
+  <div>
     <section class="settings-card">
       <h2>Connected Accounts &amp; Sync</h2>
       <div class="google-status-box">
@@ -352,6 +362,7 @@
           <input type="checkbox" name="google_calendar_connected" {% if profile.google_calendar_connected %}checked{% endif %}>
           <span>Sync medicine reminders &amp; appointments to Google Calendar</span>
         </label>
+        <p>HealthMate asks you to confirm each prescription before saving reminders or syncing them to Calendar.</p>
         <div class="btn-row">
           <button type="submit" class="btn-stone">Save Preferences</button>
           <a href="{% url 'google_calendar_connect' %}?next={% url 'settings' %}" class="btn-stone">
@@ -363,120 +374,17 @@
         </div>
       </form>
     </section>
-  </div>
-
-  <!-- Right Column: Personal Details & Password -->
-  <div>
     <section class="settings-card">
-      <h2>Personal &amp; Emergency Details</h2>
-      <form method="post" action="{% url 'settings' %}">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="personal">
-
-        <div class="form-grid-2">
-          <div class="field-group">
-            <label for="full_name">Full Name</label>
-            <input type="text" id="full_name" name="full_name" value="{{ profile.full_name }}" required>
-          </div>
-
-          <div class="field-group">
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email" value="{{ request.user.email }}" required>
-          </div>
-
-          <div class="field-group">
-            <label for="phone">Phone Number</label>
-            <input type="tel" id="phone" name="phone" value="{{ profile.phone }}" placeholder="+91 12345 67890">
-          </div>
-
-          <div class="field-group">
-            <label for="date_of_birth">Date of Birth</label>
-            <input type="date" id="date_of_birth" name="date_of_birth" value="{{ profile.date_of_birth|date:'Y-m-d' }}">
-          </div>
-
-          <div class="field-group">
-            <label for="gender">Gender</label>
-            <select id="gender" name="gender">
-              {% for val, label in gender_choices %}
-                <option value="{{ val }}" {% if profile.gender == val %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="field-group">
-            <label for="blood_group">Blood Group</label>
-            <select id="blood_group" name="blood_group">
-              {% for val, label in blood_group_choices %}
-                <option value="{{ val }}" {% if profile.blood_group == val %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="field-group full">
-            <label for="address">Residential Address</label>
-            <textarea id="address" name="address" placeholder="Street, City, State, PIN">{{ profile.address }}</textarea>
-          </div>
-
-          <div class="field-group">
-            <label for="emergency_contact_name">Emergency Contact Name</label>
-            <input type="text" id="emergency_contact_name" name="emergency_contact_name" value="{{ profile.emergency_contact_name }}" placeholder="e.g., Meera Menon">
-          </div>
-
-          <div class="field-group">
-            <label for="emergency_contact_phone">Emergency Contact Phone</label>
-            <input type="tel" id="emergency_contact_phone" name="emergency_contact_phone" value="{{ profile.emergency_contact_phone }}" placeholder="+91 98765 00000">
-          </div>
-
-          <div class="field-group full">
-            <label for="emergency_contact_relation">Relationship</label>
-            <input type="text" id="emergency_contact_relation" name="emergency_contact_relation" value="{{ profile.emergency_contact_relation }}" placeholder="e.g., Mother, Spouse, Sibling">
-          </div>
-        </div>
-
-        <div style="margin-top:18px;">
-          <button type="submit" class="btn-terra">Save Personal Details</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="settings-card">
-      <h2>Account &amp; Security (Password)</h2>
-      <form method="post" action="{% url 'settings' %}">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="change_password">
-
-        <div class="form-grid-2">
-          {% if has_usable_password %}
-            <div class="field-group full">
-              <label for="current_password">Current Password</label>
-              <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
-            </div>
-          {% else %}
-            <div class="field-group full">
-              <p style="font-size:0.86rem; color:var(--muted); background:var(--page); padding:10px 12px; border-radius:10px; border:1px solid var(--line);">
-                You signed up with Google. You can set a local password below if you also want to log in with email &amp; password.
-              </p>
-            </div>
-          {% endif %}
-
-          <div class="field-group">
-            <label for="new_password">New Password</label>
-            <input type="password" id="new_password" name="new_password" aria-describedby="password-requirements" minlength="8" required autocomplete="new-password">
-          </div>
-
-          <div class="field-group">
-            <label for="confirm_password">Confirm New Password</label>
-            <input type="password" id="confirm_password" name="confirm_password" minlength="8" required autocomplete="new-password" placeholder="Repeat new password">
-          </div>
-          <div class="field-group full">
-            {% include "healthmeate/password_requirements.html" %}
-          </div>
-        </div>
-
-        <div style="margin-top:18px;">
-          <button type="submit" class="btn-terra">Update Password</button>
-        </div>
-      </form>
+      <h2>Profile, Medical &amp; Security Settings</h2>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:16px;">
+        Personal details, medical records, emergency contacts, and password updates are managed on your dedicated Profile Settings page.
+      </p>
+      <div class="btn-row">
+        <a href="{% url 'profile' %}#personal" class="btn-stone">Personal Info</a>
+        <a href="{% url 'profile' %}#medical" class="btn-stone">Medical Info</a>
+        <a href="{% url 'profile' %}#emergency" class="btn-stone">Emergency Contact</a>
+        <a href="{% url 'profile' %}#security" class="btn-stone">Security &amp; Password</a>
+      </div>
     </section>
   </div>
 </div>

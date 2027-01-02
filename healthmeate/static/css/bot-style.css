@@ -661,6 +661,7 @@
   .bot-header {
     padding: 12px 14px;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .bot-avatar-badge {
@@ -936,4 +937,53 @@
 }
 @media (max-width: 480px) {
   .rx-edit-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+.manual-rx, .manual-rows { display: grid; gap: 12px; min-width: 0; }
+.manual-rx { margin-top: 10px; }
+.manual-rx :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.manual-rx p { font-size: .88rem; color: var(--muted); }
+.manual-rx fieldset { margin: 0; }
+.manual-rx select {
+  width: 100%; padding: 8px;
+  border: 1px solid var(--field-line); border-radius: 8px;
+  color: inherit; background: var(--surface);
+}
+.manual-rx .rx-edit-row :is(input, select) { margin-top: 0; }
+.rx-field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+.rx-field > span:first-child, .rx-group-label {
+  font-size: .84rem; font-weight: 600; color: var(--ink);
+}
+.rx-schedule-group { display: flex; flex-direction: column; gap: 7px; }
+.rx-wide, .rx-presets, .rx-times, .rx-remove { grid-column: 1 / -1; }
+.rx-presets, .rx-times { display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-times[hidden] { display: none; }
+.rx-times label {
+  flex: 1 1 120px; min-width: 0;
+  display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted);
+}
+.rx-presets button {
+  background: var(--surface); color: var(--brand); border-radius: 20px;
+  border: 1px solid var(--field-line); padding: 7px 13px;
+  font-size: .84rem; font-weight: 600; cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.rx-presets button:hover { background: var(--hover); border-color: var(--brand); }
+.rx-presets button[aria-pressed="true"] {
+  background: var(--green-solid); color: var(--on-solid); border-color: var(--green-solid);
+}
+.rx-presets.is-invalid {
+  padding: 6px; border: 1px solid var(--danger-line); border-radius: 12px;
+  background: var(--danger-soft);
+}
+.rx-edit-row :is(input, select).is-invalid {
+  border-color: var(--danger-line); background: var(--danger-soft);
+}
+.rx-field-error:empty { display: none; }
+.rx-field-error { color: var(--danger); font-size: .78rem; font-weight: 600; line-height: 1.35; }
+.manual-rows fieldset:only-child .rx-remove, .rx-error:empty { display: none; }
+.rx-error {
+  padding: 9px 12px; border-radius: 8px;
+  border: 1px solid var(--danger-line); background: var(--danger-soft);
+  color: var(--danger); font-size: .85rem; font-weight: 600;
 }

@@ -1,7 +1,7 @@
 {% load static %}
 {% for item in chat_history %}
   {% if item.role == "assistant" %}
-    <div data-id="{{ item.id }}" class="msg-row bot-row">
+    <div id="rx-message-{{ item.id }}" data-id="{{ item.id }}" class="msg-row bot-row">
       <div class="msg-bot-avatar" aria-hidden="true">
         <svg viewBox="0 0 32 30" width="18" height="16">
           <path d="M16 28C16 28 2 19.5 2 9.8C2 5.1 5.6 2 10 2C12.7 2 15 3.3 16 5.3C17 3.3 19.3 2 22 2C26.4 2 30 5.1 30 9.8C30 19.5 16 28 16 28Z" fill="var(--green-icon)"/>
@@ -13,6 +13,14 @@
         {% if item.msg_type == "welcome_options" %}
           <div class="bot-bubble js-format-bot">{{ item.text }}</div>
           <div class="msg-time">{{ item.time_label }}</div>
+        {% elif item.msg_type == "extracted_schedule" and item.manual.requested and item.payload_json.status == "pending" %}
+          {% include "healthmeate/manual_prescription.html" %}
+          <form method="post" action="{% url 'prescription_entry_mode' %}">
+            {% csrf_token %}
+            <input type="hidden" name="message_id" value="{{ item.id }}">
+            <input type="hidden" name="preview_id" value="{{ item.payload_json.preview_id }}">
+            <button type="submit" name="mode" value="review" class="btn-edit-rx">Back to review</button>
+          </form>
         {% elif item.msg_type == "extracted_schedule" %}
           <div class="extracted-card">
             <div class="extracted-head">
@@ -31,12 +39,19 @@
                 <li>
                   <strong>{{ forloop.counter }}. {{ med.name }}</strong>
                   <span>{{ med.details }}</span>
+                  <span>Reminder at {{ med.timing }} ({{ med.timezone }})</span>
+                  {% if med.fallback_applied and item.payload_json.status == "pending" %}
+                    <span class="rx-unclear-flag">Suggested schedule in {{ med.timezone }}. {% if med.original_frequency %}Scanned frequency: {{ med.original_frequency }}.{% endif %} Some details were missing or inconsistent. Verify frequency, dates and times before confirming.</span>
+                  {% endif %}
                   {% if med.uses_default_time %}
                     <span class="rx-unclear-flag">Default reminder time. Verify dosing times with your pharmacist.</span>
                   {% endif %}
-                  {% if med.start_date %}<span>{{ med.start_date }}{% if med.end_date %} – {{ med.end_date }}{% endif %}</span>{% endif %}
+                  {% if med.start_date %}<span>Start {{ med.start_date }}{% if med.end_date %} · End {{ med.end_date }}{% endif %}</span>{% endif %}
+                  {% if item.payload_json.status == "confirmed" and item.payload_json.has_calendar_tokens and not item.payload_json.synced %}
+                    <span class="rx-unclear-flag">{% if med.synced_to_calendar %}✓ Synced to Calendar{% else %}Pending Calendar retry{% endif %}</span>
+                  {% endif %}
                   {% if med.unclear %}
-                    <span class="rx-unclear-flag">⚠ Please verify: {{ med.unclear_note|default:"Unclear field — double-check before confirming" }}</span>
+                    <span class="rx-unclear-flag">⚠ Needs Review: {{ med.unclear_note|default:"Unclear field — double-check before confirming" }}</span>
                   {% endif %}
                 </li>
               {% endfor %}
@@ -49,20 +64,36 @@
               <div class="rx-status-pill rx-status-confirmed">
                 {% if item.payload_json.synced %}
                   ✓ Saved &amp; synced to your personal Google Calendar
+                {% elif item.payload_json.can_retry %}
+                  ✓ Reminders saved · {{ item.payload_json.synced_count|default:0 }} of {{ item.payload_json.items|length }} synced to Calendar
                 {% else %}
                   ✓ Reminders active. {{ item.payload_json.synced_count|default:0 }} of {{ item.payload_json.items|length }} synced.
                   <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}">Connect Google Calendar for native alarms</a>
                 {% endif %}
               </div>
+              {% if not item.payload_json.synced %}
+                {% if item.payload_json.calendar_issue %}
+                  <p role="status">{{ item.payload_json.calendar_issue }}
+                    {% if item.payload_json.reconnect_calendar %}
+                      <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}">Reconnect Google Calendar</a>
+                    {% endif %}
+                  </p>
+                {% endif %}
+                <form method="post" action="{% url 'retry_prescription_sync' %}" style="margin-top: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="message_id" value="{{ item.id }}">
+                  <button type="submit" class="btn-sync-cal">{% if item.payload_json.can_retry %}Retry Calendar Sync{% else %}Sync to Calendar{% endif %}</button>
+                </form>
+              {% endif %}
             {% else %}
               <div class="rx-sync-note">
                 <span>🗓️</span>
                 {% if item.payload_json.warning %}
                   <span>{{ item.payload_json.warning }}</span>
                 {% elif item.payload_json.needs_details %}
-                  <span>Use Edit Details to complete the missing fields before confirming. No alarms are active yet.</span>
+                  <span>Use Edit Details or Enter manually to complete the schedule.</span>
                 {% else %}
-                  <span>Check each medicine, dose, date and time. Click Confirm to save the reminders and sync them to your connected Google Calendar.</span>
+                  <span>Do you approve these medicines, dates and reminder times? Click Confirm to save them and sync your connected Google Calendar.</span>
                 {% endif %}
               </div>
 
@@ -81,6 +112,12 @@
                 >
                   Edit Details
                 </button>
+                <form method="post" action="{% url 'prescription_entry_mode' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="message_id" value="{{ item.id }}">
+                  <input type="hidden" name="preview_id" value="{{ item.payload_json.preview_id }}">
+                  <button type="submit" name="mode" value="manual" class="btn-edit-rx">Enter manually</button>
+                </form>
                 <form method="post" action="{% url 'cancel_prescription_reminders' %}">
                   {% csrf_token %}
                   <input type="hidden" name="message_id" value="{{ item.id }}">
@@ -108,9 +145,17 @@
         {% elif item.msg_type == "calendar_connect_prompt" %}
           <div class="bot-bubble js-format-bot">{{ item.text }}</div>
           <div class="rx-connect-bar">
-            <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}" class="btn-sync-cal" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-              🗓️ Connect Google Calendar &amp; Sync
-            </a>
+            {% if item.payload_json.can_retry %}
+              <form method="post" action="{% url 'retry_prescription_sync' %}">
+                {% csrf_token %}
+                <input type="hidden" name="message_id" value="{{ item.payload_json.rx_message_id }}">
+                <button type="submit" class="btn-sync-cal">{% if item.payload_json.can_retry %}Retry Calendar Sync{% else %}Sync to Calendar{% endif %}</button>
+              </form>
+            {% else %}
+              <a href="{% url 'google_calendar_connect' %}?next={% url 'ai_bot' %}" class="btn-sync-cal" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                🗓️ Connect Google Calendar
+              </a>
+            {% endif %}
           </div>
           <div class="msg-time">{{ item.time_label }}</div>
         {% elif item.assessment %}
@@ -153,6 +198,10 @@
           <div class="msg-time">{{ item.time_label }}</div>
         {% endif %}
 
+        {% if item.excluded_prn %}
+          <p class="rx-sync-note">As needed only · No recurring reminders for {{ item.excluded_prn|join:", " }}.</p>
+        {% endif %}
+        {% if item.msg_type == "text" and item.manual %}{% include "healthmeate/manual_prescription.html" %}{% endif %}
         {% if forloop.last and item.choices %}
           <fieldset class="symptom-picker">
             <legend>What are you experiencing?</legend>

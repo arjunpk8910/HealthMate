@@ -1,3 +1,20 @@
+/* Shared layout gap aligned with base-style.css so the sidebar never shifts across views. */
+.dashboard-shell {
+  --dashboard-gap: var(--shell-gap, 18px);
+}
+
+.dashboard-shell .page-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dashboard-gap);
+  padding: 0;
+}
+
+.dashboard-shell .messages,
+.dashboard-shell .dash-header-row {
+  margin-bottom: 0;
+}
+
 .dash-header-row {
   display: flex;
   flex-wrap: wrap;
@@ -58,14 +75,15 @@
 .dash-top-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: var(--dashboard-gap, 18px);
 }
 
 .dash-card {
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 20px 22px;
+  padding: var(--dashboard-gap, 18px);
+  min-width: 0;
   box-shadow: 0 6px 20px rgba(31, 36, 33, 0.04);
 }
 
@@ -81,6 +99,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .section-header-row {
@@ -88,7 +107,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 20px 0 12px;
 }
 
 .section-header-row .section-title {
@@ -170,7 +188,7 @@
 /* Appointment Card */
 .appt-content {
   display: flex;
-  gap: 18px;
+  gap: var(--dashboard-gap, 18px);
   align-items: center;
 }
 
@@ -304,14 +322,14 @@
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: var(--dashboard-gap, 18px);
 }
 
 .metric-box {
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 16px 18px;
+  padding: var(--dashboard-gap, 16px 18px);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -381,7 +399,7 @@
 
 /* Recent Reports Table */
 .reports-card {
-  margin-top: 18px;
+  flex-grow: 1;
 }
 
 .table-wrap {
@@ -398,6 +416,18 @@
   border-bottom: 1px solid var(--subtle);
   font-size: 0.92rem;
   vertical-align: middle;
+}
+
+.reports-card td:first-child {
+  padding-inline-start: 0;
+}
+
+.reports-card td:last-child {
+  padding-inline-end: 0;
+}
+
+.reports-card td[colspan] {
+  white-space: normal;
 }
 
 .reports-table tr:last-child td {
@@ -452,7 +482,7 @@
 @media (max-width: 1024px) {
   .dash-top-grid,
   .metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -467,7 +497,7 @@
   }
 
   .dash-card {
-    padding: 16px;
+    padding: var(--dashboard-gap, 16px);
   }
 
   .card-head {
@@ -505,3 +535,67 @@
     min-width: 140px;
   }
 }
+
+.medicine-head {
+  flex-wrap: wrap;
+}
+
+.medicine-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.medicine-actions .btn-outline-sm {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  gap: 5px;
+  min-height: 32px;
+}
+
+#medicineSync button {
+  color: var(--brand);
+  background: var(--green-soft);
+  border-color: transparent;
+}
+
+#medicineSync button:hover { border-color: currentColor; }
+#medicineSync button:disabled { cursor: progress; opacity: 0.75; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #medicineSync button:disabled svg { animation: sync-spin 1s linear infinite; }
+}
+
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+
+#medicineSyncNotice:not([class]),
+#medicineSyncNotice[class=""] { display: none; }
+
+#medicineSyncNotice {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+#medicineSyncNotice.sync-success {
+  position: fixed;
+  z-index: 1100;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  color: var(--on-solid);
+  background: var(--action);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
+}
+
+#medicineSyncNotice.sync-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  margin-bottom: 14px;
+}
+
+#medicineSyncNotice a { color: inherit; text-decoration: underline; }

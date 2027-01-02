@@ -2,7 +2,10 @@ import logging
 import re
 from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -354,12 +357,30 @@ def generate_health_reply(
 _DEFAULT_CLOCKS = {
     "OD": ("08:00 AM",),
     "BD": ("08:00 AM", "08:00 PM"),
-    "TID": ("08:00 AM", "02:00 PM", "08:00 PM"),
+    "TID": ("08:00 AM", "01:00 PM", "08:00 PM"),
     "MORNING": ("08:00 AM",),
+    "NOON": ("01:00 PM",),
     "NIGHT": ("08:00 PM",),
+    "MORNING/NOON": ("08:00 AM", "01:00 PM"),
+    "NOON/NIGHT": ("01:00 PM", "09:00 PM"),
     "MORNING/NIGHT": ("08:00 AM", "08:00 PM"),
+    "MORNING/NOON/NIGHT": ("08:00 AM", "01:00 PM", "09:00 PM"),
     "MORNING/AFTERNOON/NIGHT": ("08:00 AM", "02:00 PM", "08:00 PM"),
 }
+_MANUAL_PRESET_MAP = {
+    "OD": "Morning",
+    "MORNING": "Morning",
+    "NOON": "Noon",
+    "NIGHT": "Night",
+    "MORNING/NOON": "Morning & Noon",
+    "NOON/NIGHT": "Noon & Night",
+    "BD": "Morning & Night",
+    "MORNING/NIGHT": "Morning & Night",
+    "TID": "Morning, Noon, Night",
+    "MORNING/NOON/NIGHT": "Morning, Noon, Night",
+    "MORNING/AFTERNOON/NIGHT": "Morning, Noon, Night",
+}
+ALLOWED_MEAL_TIMINGS = ("Before Meal", "After Meal", "With Meal", "Any Time")
 _FREQUENCY_ALIASES = {
     "QD": "OD", "DAILY": "OD", "ONCE DAILY": "OD", "ONCE A DAY": "OD",
     "BID": "BD", "TWICE DAILY": "BD", "TWICE A DAY": "BD",
@@ -367,11 +388,15 @@ _FREQUENCY_ALIASES = {
     "FOUR TIMES DAILY": "QID", "EVERY MORNING": "MORNING", "AT NIGHT": "NIGHT",
     "EVERY NIGHT": "NIGHT", "NIGHTLY": "NIGHT", "MORNING AND NIGHT": "MORNING/NIGHT",
     "MORNING & NIGHT": "MORNING/NIGHT",
+    "1-0-1": "BD", "1-1-1": "TID", "1-0-0": "MORNING", "0-0-1": "NIGHT",
+    "1-1-0": "MORNING/NOON", "0-1-1": "NOON/NIGHT",
+    "1/0/1": "BD", "1/1/1": "TID", "BD/1-0-1": "BD", "TID/1-1-1": "TID",
 }
+_FREQ_PER_DAY_MAP = {1: "OD", 2: "BD", 3: "TID", 4: "QID"}
 
 
 def _frequency(value):
-    key = re.sub(r"\s*/\s*", "/", " ".join(value.upper().split()))
+    key = re.sub(r"\s*-\s*", "-", re.sub(r"\s*/\s*", "/", " ".join(value.upper().split())))
     if re.fullmatch(r"(?:[A-Z]\.\s*)+[A-Z]\.?", key):
         key = re.sub(r"[.\s]", "", key)
     return _FREQUENCY_ALIASES.get(key, key)
@@ -379,20 +404,35 @@ def _frequency(value):
 
 def _dayparts(value):
     """Recognize a complete daypart list, without dropping unrecognized qualifiers."""
-    parts = re.sub(r"\s*(?:,|/|&|\+|\bAND\b)\s*", "/", value.strip().upper())
-    return parts if parts in {"MORNING", "NIGHT", "MORNING/NIGHT", "MORNING/AFTERNOON/NIGHT"} else ""
+    text = " ".join(value.upper().split())
+    text = re.sub(r",\s+AND\b", " AND", text)
+    parts = re.sub(r"\s*(?:,|/|&|\+|\bAND\b)\s*", "/", text)
+    allowed = {
+        "MORNING", "NOON", "NIGHT",
+        "MORNING/NOON", "NOON/NIGHT", "MORNING/NIGHT",
+        "MORNING/NOON/NIGHT", "MORNING/AFTERNOON/NIGHT",
+    }
+    return parts if parts in allowed else ""
 
 
 def _split_frequency(value):
-    """Accept both a standalone frequency and a qualified one such as BD (morning/night)."""
+    """Require a recognized daily frequency and a complete, supported daypart list."""
     text = value.strip().upper()
     parts = _dayparts(text)
     if parts:
         return parts, ""
-    match = re.fullmatch(r"([A-Z.]+)(?:\s*\(([^()]+)\)|(?:\s*[-:]\s*|\s+)(.+))", text)
+    # A frequency may contain spaces, e.g. "twice daily" or "B. D.".
+    # Match the entire qualifier so unsupported conditions cannot be discarded.
+    match = re.fullmatch(
+        r"([A-Z. ]+?)(?:\s*\(([^()]+)\)|(?:\s*[-:]\s*|\s+)((?:AT |IN THE )?(?:MORNING|NIGHT)\b.*))",
+        text,
+    )
     if match:
         base = _frequency(match[1])
-        parts = _dayparts(match[2] or match[3])
+        qualifier = (match[2] or match[3]).strip()
+        if qualifier in {"AT NIGHT", "IN THE MORNING"}:
+            qualifier = qualifier.split()[-1]
+        parts = _dayparts(qualifier)
         if base in {"OD", "BD", "TID"} and parts:
             return base, parts
     return _frequency(text), ""
@@ -455,9 +495,30 @@ def prescription_time(value):
     return datetime.strptime(raw, fmt).strftime("%I:%M %p")
 
 
+_MEAL_ALIASES = {
+    "AC": "Before Meal",
+    "BEFORE FOOD": "Before Meal",
+    "BEFORE MEAL": "Before Meal",
+    "BEFORE MEALS": "Before Meal",
+    "PC": "After Meal",
+    "AFTER FOOD": "After Meal",
+    "AFTER MEAL": "After Meal",
+    "AFTER MEALS": "After Meal",
+    "WITH FOOD": "With Meal",
+    "WITH MEAL": "With Meal",
+    "WITH MEALS": "With Meal",
+    "ANY TIME": "Any Time",
+    "ANYTIME": "Any Time",
+}
+
+
+def _normalize_meal_timing(value: str) -> str:
+    key = " ".join((value or "").upper().split())
+    return _MEAL_ALIASES.get(key, "")
+
+
 def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
     """Validate the whole course before expanding daily slots into reminders."""
-    today = timezone.localdate()
     if not isinstance(raw_entries, list) or not 1 <= len(raw_entries) <= 8:
         return []
     items = []
@@ -468,27 +529,51 @@ def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
             return []
         entry = entry.copy()
         for alternate, canonical in (("medication_name", "name"), ("medicine_name", "name"),
-                                     ("medication", "name"), ("dose", "dosage"), ("times", "timing_slots")):
+                                     ("medication", "name"), ("dose", "dosage"),
+                                     ("times", "timing_slots"), ("timings", "timing_slots")):
             if alternate in entry:
                 if canonical in entry and entry[canonical] != entry[alternate]:
                     return []
                 entry[canonical] = entry[alternate]
         if any(entry.get(k) is not None and not isinstance(entry[k], str)
-               for k in ("name", "dosage", "frequency", "instructions", "start_date")):
+               for k in ("name", "dosage", "form", "frequency", "meal_timing", "instructions", "start_date", "timezone")):
             return []
+        freq_per_day = entry.get("frequency_per_day")
+        if freq_per_day is not None and (type(freq_per_day) is not int or not 1 <= freq_per_day <= 4):
+            return []
+        tz_raw = (entry.get("timezone") or "").strip()
+        if tz_raw:
+            try:
+                ZoneInfo(tz_raw)
+            except (ZoneInfoNotFoundError, ValueError):
+                return []
+        tz_name = tz_raw or getattr(settings, "TIME_ZONE", "Asia/Kolkata")
         name = (entry.get("name") or "").strip()
         dosage = (entry.get("dosage") or "").strip()
-        frequency, qualifier = _split_frequency(entry.get("frequency") or "")
+        form = (entry.get("form") or "").strip()
+        if not dosage or dosage.casefold() in {"unknown", "null", "n/a", "unclear", "?"}:
+            return []
+        if form and form.casefold() not in dosage.casefold() and len(f"{dosage} {form}") <= 80:
+            dosage = f"{dosage} {form}".strip()
+        raw_freq = (entry.get("frequency") or "").strip()
+        if not raw_freq and freq_per_day:
+            raw_freq = _FREQ_PER_DAY_MAP[freq_per_day]
+        frequency, qualifier = _split_frequency(raw_freq)
         instructions = (entry.get("instructions") or "").strip()
+        meal_label = _normalize_meal_timing(entry.get("meal_timing") or "")
+        if meal_label and meal_label.casefold() not in instructions.casefold():
+            combined_instr = f"{meal_label} · {instructions}" if instructions else meal_label
+            if len(combined_instr) <= 200:
+                instructions = combined_instr
         if not 1 <= len(name) <= 150 or not 1 <= len(dosage) <= 80 or len(instructions) > 200:
             return []
-        if any(v.casefold() in {"unknown", "null", "n/a", "unclear", "?"} for v in (name, dosage)):
+        if name.casefold() in {"unknown", "null", "n/a", "unclear", "?"}:
             return []
         # Multiple courses of the same drug can indicate a taper or a duplicate page.
         if name.casefold() in seen_names:
             return []
         seen_names.add(name.casefold())
-        if re.search(r"\b(prn|sos|as needed|if needed|as required|when required|weekly|alternate|every other|taper)\b", instructions, re.I):
+        if re.search(r"\b(prn|sos|as needed|if needed|only if|as required|when required|weekly|alternate|every other|taper)\b", instructions, re.I):
             return []
         if frequency == "OD" and re.search(r"\b(eyes?|ophthalmic|drops?)\b", f"{name} {dosage} {instructions}", re.I):
             return []
@@ -508,7 +593,7 @@ def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
             end = start + timezone.timedelta(days=duration - 1) if start and duration else None
         except (ValueError, OverflowError):
             return []
-        if end and end < today:
+        if end and end < timezone.localdate(timezone=ZoneInfo(tz_name)):
             logger.warning("Prescription preview rejected: expired course")
             return []
         slots = entry.get("timing_slots")
@@ -524,9 +609,19 @@ def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
         if not reminders:
             logger.warning("Prescription preview rejected: unsupported or inconsistent timing")
             return []
+        if freq_per_day is not None and len(reminders) != freq_per_day:
+            logger.warning("Prescription preview rejected: frequency_per_day mismatch")
+            return []
         if qualifier:
             frequency = f"{frequency} ({qualifier.lower()})"
+        entry_defaulted = bool(entry.get("uses_default_time"))
+        entry_fallback = bool(entry.get("fallback_applied"))
+        all_timings = [
+            datetime.strptime(c, "%I:%M %p").strftime("%H:%M") for c, _ in reminders if c
+        ]
         for clock, defaulted in reminders:
+            is_default = defaulted or entry_defaulted
+            hhmm = datetime.strptime(clock, "%I:%M %p").strftime("%H:%M") if clock else ""
             details = " • ".join(filter(None, (dosage, frequency, instructions, clock or "Time required")))
             missing = [label for label, value in (("start date", start), ("duration", duration),
                                                    ("alarm time", clock)) if not value]
@@ -534,8 +629,14 @@ def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
                 details += f" ({duration} {'day' if duration == 1 else 'days'})"
             items.append({
                 "name": name, "dose": dosage, "dosage": dosage, "frequency": frequency,
-                "time_label": clock, "uses_default_time": defaulted, "duration_days": duration,
+                "frequency_per_day": len(reminders),
+                "timing": hhmm, "timings": list(all_timings),
+                "time_label": clock, "uses_default_time": is_default,
+                "fallback_applied": entry_fallback,
+                "original_frequency": entry.get("original_frequency", ""),
+                "duration_days": duration,
                 "start_date": start.isoformat() if start else "", "end_date": end.isoformat() if end else "",
+                "timezone": tz_name,
                 "instructions": instructions, "unclear": bool(missing),
                 "unclear_note": "Missing " + ", ".join(missing) if missing else "",
                 "details": details,
@@ -543,5 +644,147 @@ def _normalize_prescription_entries(raw_entries: list) -> list[dict]:
     return items
 
 
+def _as_needed(entry):
+    directions = f"{entry.get('frequency', '')} {entry.get('instructions', '')}"
+    return bool(re.search(r"\b(p\.?\s*r\.?\s*n|sos|as needed|if needed|only if|as required|when required)\b", directions, re.I))
+
+
+def normalize_prescription_schedule(medicines):
+    """Normalize a whole transcription for preview. Never propose recurring PRN doses."""
+    if not isinstance(medicines, list) or not 1 <= len(medicines) <= 8:
+        return []
+    daily = []
+    for medicine in medicines:
+        if not isinstance(medicine, dict):
+            return []
+        if not _as_needed(medicine):
+            daily.append(gemini_api.normalize_schedule_item(medicine))
+    rows = _normalize_prescription_entries(daily)
+    if rows:
+        try:
+            validate_prescription_schedule(rows)
+        except ValidationError:
+            logger.warning("Prescription preview failed schedule validation")
+            return []
+    return rows
+
+
+def validate_prescription_schedule(rows):
+    """Validate every expanded reminder without changing a schedule after review."""
+    error = ValidationError("Check each medication, frequency, time and course date before confirming.")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 32:
+        raise error
+    groups = {}
+    for row in rows:
+        if not isinstance(row, dict) or row.get("unclear") is not False or row.get("unclear_note"):
+            raise error
+        for key, limit in (("name", 150), ("dosage", 80), ("instructions", 200)):
+            value = row.get(key)
+            if not isinstance(value, str) or len(value) > limit or (key != "instructions" and not value.strip()):
+                raise error
+        if row.get("dose") != row["dosage"] or _as_needed(row):
+            raise error
+        count, clocks = row.get("frequency_per_day"), row.get("timings")
+        if (type(count) is not int or not 1 <= count <= 4 or not isinstance(clocks, list)
+                or len(clocks) != count or not isinstance(row.get("frequency"), str)):
+            raise error
+        if any(not isinstance(t, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t) for t in clocks):
+            raise error
+        frequency, qualifier = _split_frequency(row["frequency"])
+        expected = 4 if frequency == "QID" else len(_DEFAULT_CLOCKS.get(frequency, ()))
+        if (expected != count or (qualifier and len(_DEFAULT_CLOCKS[qualifier]) != count)
+                or len(set(clocks)) != count or row.get("timing") not in clocks
+                or prescription_time(row["timing"]) != row.get("time_label")):
+            raise error
+        days = row.get("duration_days")
+        if type(days) is not int or not 1 <= days <= 90:
+            raise error
+        try:
+            zone = ZoneInfo(row["timezone"])
+            start = date.fromisoformat(row["start_date"])
+            end = start + timezone.timedelta(days=days - 1)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise error from exc
+        if (start.isoformat() != row["start_date"] or end.isoformat() != row.get("end_date")
+                or end < timezone.localdate(timezone=zone)):
+            raise error
+        groups.setdefault(row["name"].casefold(), []).append(row)
+    if len(groups) > 8:
+        raise error
+    for group in groups.values():
+        times = [entry["timing"] for entry in group]
+        for entry in group:
+            if entry["timings"] != times or any(entry[k] != group[0][k] for k in (
+                "dosage", "frequency", "duration_days", "start_date", "timezone",
+            )):
+                raise error
+
+
 def extract_prescription_items(file_path: Path):
-    return _normalize_prescription_entries(gemini_api.read_prescription(file_path))
+    """Keep PRN medicines visible for review, separate from recurring reminders."""
+    medicines = gemini_api.read_prescription(file_path)
+    excluded = []
+    for entry in medicines:
+        if isinstance(entry, dict) and _as_needed(entry):
+            name = entry.get("name") or entry.get("medication_name")
+            excluded.append(name[:150] if isinstance(name, str) else "As-needed medication")
+    return normalize_prescription_schedule(medicines), excluded
+
+
+def manual_schedule_rows(items):
+    """Group a partial scan's reminder slots into one editable row per medicine."""
+    today_iso = timezone.localdate().isoformat()
+    rows = {}
+    for item in items:
+        raw_freq = item["frequency"].split(" (")[0].strip().upper()
+        preset = "QID" if raw_freq == "QID" else _MANUAL_PRESET_MAP.get(raw_freq, "")
+        instr = item["instructions"]
+        meal_timing = "Any Time"
+        for option in ALLOWED_MEAL_TIMINGS:
+            if instr.lower().startswith(option.lower()):
+                meal_timing = option
+                instr = instr[len(option):].lstrip(" ·")
+                break
+        row = rows.setdefault(item["name"], {
+            "name": item["name"], "dosage": item["dosage"], "instructions": instr,
+            "meal_timing": meal_timing,
+            "start_date": item["start_date"] or today_iso, "duration_days": item["duration_days"],
+            "frequency": preset, "times": [],
+        })
+        clock = item["time_label"]
+        row["times"].append(datetime.strptime(clock, "%I:%M %p").strftime("%H:%M") if clock else "")
+    return list(rows.values()) or [{
+        "name": "", "dosage": "", "frequency": "", "meal_timing": "Any Time",
+        "start_date": today_iso, "duration_days": "", "instructions": "", "times": [],
+    }]
+
+
+def manual_schedule_items(data):
+    """Only accept complete, explicit clock lists on final submission."""
+    fields = ("name", "dosage", "frequency", "start_date", "duration_days", "instructions")
+    count = len(data.getlist("name"))
+    if not 1 <= count <= 8 or any(len(data.getlist(key)) != count for key in fields):
+        return []
+    meal_timings = data.getlist("meal_timing")
+    if meal_timings and len(meal_timings) != count:
+        return []
+    entries = []
+    for index in range(count):
+        entry = {key: data.getlist(key)[index].strip() for key in fields}
+        times = data.getlist(f"time_{index}")
+        if not times or not all(prescription_time(value) for value in times):
+            return []
+        if not entry["frequency"] or not re.fullmatch(r"[1-9][0-9]?", entry["duration_days"]):
+            return []
+        meal = meal_timings[index].strip() if meal_timings else ""
+        if meal and meal not in ALLOWED_MEAL_TIMINGS:
+            return []
+        extra = entry["instructions"]
+        combined = f"{meal} · {extra}" if (meal and extra) else (meal or extra)
+        if len(combined) > 200:
+            return []
+        entry["instructions"] = combined
+        entry["timing_slots"] = times
+        entries.append(entry)
+    items = _normalize_prescription_entries(entries)
+    return [] if any(item["unclear"] for item in items) else items

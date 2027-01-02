@@ -5,7 +5,7 @@
 {% block meta_description %}Chat with HealthMate AI Assistant, review prescriptions before setting medicine reminders, and manage appointments or records.{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/bot-style.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'css/bot-style.css' %}?v=11">
 {% endblock %}
 
 {% block content %}
@@ -38,7 +38,10 @@
 
   <div class="bot-disclaimer">
     General guidance only. For emergencies, seek immediate care. {% if groq_configured %}General chat may be sent to Groq.{% endif %}
-    {% if gemini_configured %}Prescription images are sent to Google Gemini for scanning. Remove identifying details before uploading.{% else %}Prescription scanning requires a Gemini API key.{% endif %}
+    {% if gemini_configured %}Prescription images are sent to Google Gemini for scanning.{% if vision_configured %} Google Cloud Vision may retry failed scans.{% endif %}
+    {% elif vision_configured %}Google Cloud Vision scans prescription images.
+    {% else %}Automatic scanning is unavailable. You can enter details manually.{% endif %}
+    Remove identifying details before uploading.
   </div>
 
   <!-- Big Start Screen (shown before user clicks Start) -->
@@ -89,9 +92,9 @@
 
   <div id="prescriptionWarning" class="prescription-warning" role="alert" hidden>
     <strong>Check the start date and times before sending.</strong>
-    Gemini scans the file for a preview. Only clicking Confirm saves reminders. A verified start date and duration are required before saving. You can enter missing details after scanning.
-    If clock times are missing, supported frequencies use default alerts in {{ reminder_timezone }}.
-    OD or morning uses 8 AM, night uses 8 PM, BD or morning/night uses both, and TID adds 2 PM.
+    Check all suggested details in the prescription preview before saving.
+    If clock times are missing, the daily frequency determines the suggested times. Three daily reminders default to 08:00, 13:00 and 20:00 in Asia/Kolkata.
+    The form uses seven days if duration is missing or invalid. Explicit dayparts are used when available. Check all suggestions against the prescription.
     Verify dosing times with your pharmacist.
   </div>
   <div id="attachmentError" role="alert"></div>
@@ -165,5 +168,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="{% static 'js/chat.js' %}?v=11"></script>
+  <script src="{% static 'js/chat.js' %}?v=15"></script>
 {% endblock %}

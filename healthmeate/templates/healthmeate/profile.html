@@ -9,12 +9,13 @@
   .profile-hero {
     background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%);
     border-radius: 20px;
-    padding: 32px 36px;
+    padding: 28px 32px;
     display: flex;
     align-items: center;
     gap: 24px;
     color: var(--on-solid);
-    margin-bottom: 28px;
+    margin-bottom: 22px;
+    min-width: 0;
     box-shadow: 0 8px 28px rgba(27,67,50,0.22);
   }
   .profile-avatar-circle {
@@ -38,41 +39,45 @@
     border: 1px solid rgba(216,243,220,0.28);
   }
 
-  .profile-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+  .profile-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
   .profile-tab-btn {
-    padding: 9px 20px;
+    padding: 9px 18px;
+    min-height: 40px;
     border: 1.5px solid var(--line);
     border-radius: 10px;
     background: var(--surface);
     font-size: 0.88rem; font-weight: 600; color: var(--muted);
-    cursor: pointer; transition: all 0.18s ease;
+    cursor: pointer; transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
   }
   .profile-tab-btn.active,
   .profile-tab-btn:hover { background: var(--green-solid); color: var(--on-solid); border-color: var(--brand); }
+  .profile-tab-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-  .profile-section { display: none; }
+  .profile-section { display: none; min-width: 0; }
+  .profile-section[hidden] { display: none !important; }
   .profile-section.active { display: block; }
 
   .profile-card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 28px 30px;
+    border-radius: 18px;
+    padding: 24px 26px;
     margin-bottom: 20px;
+    min-width: 0;
     box-shadow: 0 4px 16px rgba(31,36,33,0.04);
   }
   .profile-card h3 {
     font-size: 1rem; font-weight: 700; color: var(--ink);
-    margin-bottom: 20px; padding-bottom: 10px;
+    margin-bottom: 18px; padding-bottom: 10px;
     border-bottom: 2px solid var(--subtle);
     display: flex; align-items: center; gap: 8px;
   }
 
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .form-grid.single { grid-template-columns: 1fr; }
-  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+  .form-grid.single { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
 
-  .form-field { display: flex; flex-direction: column; gap: 5px; }
+  .form-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .form-field.full { grid-column: 1 / -1; }
   .form-field label {
     font-size: 0.82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
@@ -80,6 +85,8 @@
   .form-field input,
   .form-field select,
   .form-field textarea {
+    width: 100%;
+    min-width: 0;
     padding: 11px 14px;
     border: 1.5px solid var(--line);
     border-radius: 10px;
@@ -167,7 +174,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-content" style="max-width: 860px; margin: 0 auto;">
+<div class="page-content" style="width: 100%; max-width: 860px; min-width: 0; margin: 0 auto;">
 
   {# ── Profile Hero Card ── #}
   <div class="profile-hero">
@@ -189,19 +196,17 @@
     </div>
   </div>
 
-  {# ── Tabs ── #}
-  <div class="profile-tabs">
-    <button class="profile-tab-btn active" onclick="switchTab('personal', this)">👤 Personal Info</button>
-    <button class="profile-tab-btn" onclick="switchTab('medical', this)">🏥 Medical Info</button>
-    <button class="profile-tab-btn" onclick="switchTab('emergency', this)">🚨 Emergency Contact</button>
-    <button class="profile-tab-btn" onclick="switchTab('appointments', this)">📅 My Appointments</button>
-    <button class="profile-tab-btn" onclick="switchTab('security', this)">🔒 Security</button>
+  {# Tabs #}
+  <div class="profile-tabs" role="tablist" aria-label="Profile sections">
+    <button type="button" id="tab-btn-personal" class="profile-tab-btn active" role="tab" data-tab="personal" aria-controls="tab-personal" aria-selected="true" tabindex="0">👤 Personal Info</button>
+    <button type="button" id="tab-btn-medical" class="profile-tab-btn" role="tab" data-tab="medical" aria-controls="tab-medical" aria-selected="false" tabindex="-1">🏥 Medical Info</button>
+    <button type="button" id="tab-btn-emergency" class="profile-tab-btn" role="tab" data-tab="emergency" aria-controls="tab-emergency" aria-selected="false" tabindex="-1">🚨 Emergency Contact</button>
+    <button type="button" id="tab-btn-appointments" class="profile-tab-btn" role="tab" data-tab="appointments" aria-controls="tab-appointments" aria-selected="false" tabindex="-1">📅 My Appointments</button>
+    <button type="button" id="tab-btn-security" class="profile-tab-btn" role="tab" data-tab="security" aria-controls="tab-security" aria-selected="false" tabindex="-1">🔒 Security</button>
   </div>
 
-  {# ══════════════════════════════════════════════════════════════════════════
-     TAB 1: Personal Information
-  ══════════════════════════════════════════════════════════════════════════ #}
-  <div id="tab-personal" class="profile-section active">
+  {# TAB 1: Personal Information #}
+  <div id="tab-personal" class="profile-section active" role="tabpanel" aria-labelledby="tab-btn-personal" aria-hidden="false">
     <div class="profile-card">
       <h3>👤 Personal Information</h3>
       <form method="post" action="{% url 'profile' %}">
@@ -250,10 +255,8 @@
     </div>
   </div>
 
-  {# ══════════════════════════════════════════════════════════════════════════
-     TAB 2: Medical Information
-  ══════════════════════════════════════════════════════════════════════════ #}
-  <div id="tab-medical" class="profile-section">
+  {# TAB 2: Medical Information #}
+  <div id="tab-medical" class="profile-section" role="tabpanel" aria-labelledby="tab-btn-medical" aria-hidden="true" hidden>
     <div class="profile-card">
       <h3>🏥 Medical Information</h3>
       <form method="post" action="{% url 'profile' %}">
@@ -321,10 +324,8 @@
     </div>
   </div>
 
-  {# ══════════════════════════════════════════════════════════════════════════
-     TAB 3: Emergency Contact
-  ══════════════════════════════════════════════════════════════════════════ #}
-  <div id="tab-emergency" class="profile-section">
+  {# TAB 3: Emergency Contact #}
+  <div id="tab-emergency" class="profile-section" role="tabpanel" aria-labelledby="tab-btn-emergency" aria-hidden="true" hidden>
     <div class="profile-card">
       <h3>🚨 Emergency Contact</h3>
       <p style="font-size:0.87rem;color:var(--muted);margin-bottom:20px;">
@@ -354,10 +355,8 @@
     </div>
   </div>
 
-  {# ══════════════════════════════════════════════════════════════════════════
-     TAB 4: My Appointments
-  ══════════════════════════════════════════════════════════════════════════ #}
-  <div id="tab-appointments" class="profile-section">
+  {# TAB 4: My Appointments #}
+  <div id="tab-appointments" class="profile-section" role="tabpanel" aria-labelledby="tab-btn-appointments" aria-hidden="true" hidden>
     <div class="profile-card">
       <h3>📅 My Recent Appointments</h3>
       {% if recent_appointments %}
@@ -401,10 +400,8 @@
     {% endif %}
   </div>
 
-  {# ══════════════════════════════════════════════════════════════════════════
-     TAB 5: Security (Change Password)
-  ══════════════════════════════════════════════════════════════════════════ #}
-  <div id="tab-security" class="profile-section">
+  {# TAB 5: Security (Change Password) #}
+  <div id="tab-security" class="profile-section" role="tabpanel" aria-labelledby="tab-btn-security" aria-hidden="true" hidden>
     <div class="profile-card">
       <h3>🔒 Change Password</h3>
       <div class="security-info">
@@ -460,26 +457,62 @@
   </div>
 
 </div>
+{% endblock %}
 
+{% block extra_scripts %}
 <script>
-  function switchTab(name, btn) {
-    // Hide all sections
-    document.querySelectorAll('.profile-section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.profile-tab-btn').forEach(b => b.classList.remove('active'));
-    // Show selected
-    document.getElementById('tab-' + name).classList.add('active');
-    btn.classList.add('active');
-    // Persist tab across page reload via hash
-    location.hash = name;
-  }
+  document.addEventListener("DOMContentLoaded", () => {
+    const tabButtons = Array.from(document.querySelectorAll(".profile-tab-btn[data-tab]"));
+    const tabPanels = Array.from(document.querySelectorAll(".profile-section[role='tabpanel']"));
+    const validTabs = new Set(tabButtons.map((btn) => btn.dataset.tab));
 
-  // On load, activate tab from URL hash
-  (function() {
-    const hash = location.hash.replace('#', '');
-    if (hash) {
-      const btn = document.querySelector('.profile-tab-btn[onclick*="' + hash + '"]');
-      if (btn) switchTab(hash, btn);
+    function switchTab(name, updateHash = true) {
+      const target = validTabs.has(name) ? name : "personal";
+      const targetPanelId = "tab-" + target;
+
+      tabPanels.forEach((panel) => {
+        const isActive = panel.id === targetPanelId;
+        panel.hidden = !isActive;
+        panel.classList.toggle("active", isActive);
+        panel.setAttribute("aria-hidden", String(!isActive));
+      });
+
+      tabButtons.forEach((btn) => {
+        const isActive = btn.dataset.tab === target;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+        btn.tabIndex = isActive ? 0 : -1;
+      });
+
+      if (updateHash && window.location.hash !== "#" + target) {
+        history.replaceState(null, "", "#" + target);
+      }
     }
-  })();
+
+    tabButtons.forEach((btn, index) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab, true));
+      btn.addEventListener("keydown", (event) => {
+        let nextIndex = -1;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = tabButtons.length - 1;
+        if (nextIndex !== -1) {
+          event.preventDefault();
+          const nextBtn = tabButtons[nextIndex];
+          switchTab(nextBtn.dataset.tab, true);
+          nextBtn.focus();
+        }
+      });
+    });
+
+    function syncFromHash() {
+      const hash = window.location.hash.replace(/^#/, "");
+      switchTab(validTabs.has(hash) ? hash : "personal", false);
+    }
+
+    window.addEventListener("hashchange", syncFromHash);
+    syncFromHash();
+  });
 </script>
 {% endblock %}
